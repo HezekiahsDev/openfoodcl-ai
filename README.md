@@ -201,6 +201,18 @@ validated source-shaped records are written to `data/raw/` and
 python -m openfoodcl_ai.ingestion.foodb --food-name chickpeas mushrooms
 ```
 
+For a locally saved FooDB API response JSON file in the documented
+`{"status": 200, "value": [...]}` shape, use the offline file importer instead:
+
+```bash
+python -m openfoodcl_ai.ingestion.foodb --input-json /path/to/foodb-response.json
+```
+
+This mode needs no API key and makes no network requests. It preserves the
+input JSON and stages validated Food-table records. It does not import an
+unverified bulk-download format. The response's `licence` field (for example,
+`DEMO`) is not proof of data reuse rights.
+
 To stage compound-content data from the FooDB bulk CSV release
 (`foodb_2020_4_7_csv.tar.gz`, about 950 MB, from the
 [downloads page](https://foodb.ca/downloads)), extract the archive and point the

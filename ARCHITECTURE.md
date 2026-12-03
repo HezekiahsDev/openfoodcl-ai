@@ -86,11 +86,12 @@ has been confirmed. The supplied FooDB API documentation describes Food,
 Compound, and Content queries requiring an API key and identifies a Food report
 endpoint. An unauthenticated request to that endpoint returned HTTP 403; the
 official documentation and downloads pages are also inaccessible here. The
-Food-table adapter stages bounded, source-shaped records but has not been run
-against the live service. FooDB's credential scope, download contents, and data
-license remain unverified, so live retrieval is blocked pending license
-review. Compound and Content table routes are not implemented. FooDB has no
-live-data importer.
+Food-table adapter stages bounded, source-shaped records from the supplied API
+response format or offline API-response JSON files. Neither has been run
+against the live service or a downloaded source file. FooDB's credential scope,
+bulk-download contents, and data license remain unverified, so live retrieval
+and redistribution are blocked pending license review. Compound and Content
+table routes are not implemented.
 
 ### 4.2 Normalization and quality — `src/openfoodcl_ai/normalization/`
 

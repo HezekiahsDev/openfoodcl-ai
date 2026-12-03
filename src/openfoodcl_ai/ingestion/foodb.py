@@ -12,7 +12,11 @@ from urllib.request import Request, urlopen
 
 from dotenv import load_dotenv
 
-from openfoodcl_ai.ingestion._io import sha256_file, write_json_atomically
+from openfoodcl_ai.ingestion._io import (
+    sha256_file,
+    write_bytes_atomically,
+    write_json_atomically,
+)
 
 API_URL = "https://foodb.ca/api/v1/foodreport/food"
 MAX_FOOD_NAMES_PER_RUN = 5
@@ -153,6 +157,122 @@ def run_ingestion(
     return manifest
 
 
+def run_json_file_ingestion(
+    input_paths: Iterable[str | Path],
+    raw_root: Path = Path("data/raw"),
+    staged_root: Path = Path("data/staged"),
+) -> dict[str, Any]:
+    """Validate and stage downloaded FooDB API response JSON files offline."""
+    selected_paths = _validate_json_paths(input_paths)
+    responses: list[tuple[Path, bytes, dict[str, Any], list[dict[str, Any]]]] = []
+    for path in selected_paths:
+        raw_bytes = _read_json_bytes(path)
+        try:
+            payload = json.loads(raw_bytes)
+        except (json.JSONDecodeError, UnicodeDecodeError) as error:
+            raise FooDBError(f"Invalid JSON in FooDB input file {path.name}.") from error
+        foods = _extract_foods(payload)
+        responses.append((path, raw_bytes, payload, foods))
+
+    ingested_at = datetime.now(timezone.utc)
+    run_id = ingested_at.strftime("%Y%m%dT%H%M%S%fZ")
+    raw_run_root = raw_root / "foodb" / run_id
+    staged_run_root = staged_root / "foodb" / run_id
+    raw_run_root.mkdir(parents=True, exist_ok=False)
+    staged_run_root.mkdir(parents=True, exist_ok=False)
+    manifest_path = raw_root / f"foodb_json_{run_id}.manifest.json"
+    manifest: dict[str, Any] = {
+        "source": "FooDB",
+        "source_registry_id": "foodb",
+        "schema_version": 1,
+        "ingestion_method": "manual_api_response_json",
+        "source_format": "FooDB API JSON response with status and value fields",
+        "ingested_at": ingested_at.isoformat(),
+        "run_id": run_id,
+        "license_review_status": "unverified_do_not_redistribute",
+        "input_file_count": len(responses),
+        "record_count": sum(len(foods) for _, _, _, foods in responses),
+        "fetch_status": "not_applicable",
+        "validation_status": "passed",
+        "raw_files": [],
+        "staged_files": [],
+    }
+
+    for index, (input_path, raw_bytes, payload, foods) in enumerate(
+        responses,
+        start=1,
+    ):
+        raw_path = raw_run_root / f"response_{index:02d}.json"
+        staged_path = staged_run_root / f"foods_{index:02d}.json"
+        write_bytes_atomically(raw_path, raw_bytes)
+        write_json_atomically(
+            staged_path,
+            {
+                "source": "FooDB",
+                "ingestion_method": "manual_api_response_json",
+                "input_file_name": input_path.name,
+                "license_review_status": "unverified_do_not_redistribute",
+                "use_restriction": (
+                    "Review FooDB license and retention terms before use; "
+                    "do not redistribute."
+                ),
+                "foods": foods,
+            },
+        )
+        manifest["raw_files"].append(
+            {
+                "path": str(raw_path.relative_to(raw_root)),
+                "sha256": sha256_file(raw_path),
+            }
+        )
+        manifest["staged_files"].append(
+            {
+                "path": str(staged_path.relative_to(staged_root)),
+                "sha256": sha256_file(staged_path),
+                "record_count": len(foods),
+                **_page_coverage(payload, foods),
+                "response_status": payload["status"],
+            }
+        )
+
+    write_json_atomically(manifest_path, manifest)
+    write_json_atomically(staged_run_root / "manifest.json", manifest)
+    return manifest
+
+
+def _validate_json_paths(input_paths: Iterable[str | Path]) -> tuple[Path, ...]:
+    if isinstance(input_paths, (str, bytes, Path)):
+        raise TypeError("Input paths must be a sequence of FooDB JSON files.")
+
+    selected: list[Path] = []
+    for input_path in input_paths:
+        path = Path(input_path).expanduser()
+        if path.suffix.casefold() != ".json":
+            raise ValueError(f"FooDB input must be a .json file: {path.name}")
+        try:
+            resolved_path = path.resolve(strict=True)
+        except OSError as error:
+            raise FooDBError(
+                f"Could not resolve FooDB input file {path}: {error}"
+            ) from error
+        if not resolved_path.is_file():
+            raise FooDBError(f"FooDB input is not a file: {path}")
+        selected.append(resolved_path)
+
+    if not selected:
+        raise ValueError("Provide at least one downloaded FooDB JSON file.")
+    if len(set(selected)) != len(selected):
+        raise FooDBError("The same FooDB input file was provided more than once.")
+    return tuple(selected)
+
+
+def _read_json_bytes(path: Path) -> bytes:
+    try:
+        return path.read_bytes()
+    except OSError as error:
+        raise FooDBError(f"Could not read FooDB input file {path}: {error}") from error
+
+
 def _page_coverage(payload: dict[str, Any], foods: list[dict[str, Any]]) -> dict[str, Any]:
     """Report the response's total match count and whether page 1 left results out."""
     count = payload.get("count")
@@ -218,13 +338,27 @@ def _extract_foods(payload: Any) -> list[dict[str, Any]]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
+    ingestion_mode = parser.add_mutually_exclusive_group(required=True)
+    ingestion_mode.add_argument(
         "--food-name",
         nargs="+",
-        required=True,
         help=f"FooDB food name(s), up to {MAX_FOOD_NAMES_PER_RUN} per run",
     )
+    ingestion_mode.add_argument(
+        "--input-json",
+        nargs="+",
+        type=Path,
+        help="Downloaded FooDB API response JSON file(s); no API key or network access",
+    )
     args = parser.parse_args()
+    if args.input_json:
+        manifest = run_json_file_ingestion(args.input_json)
+        print(
+            f"Staged {manifest['record_count']} FooDB food records from "
+            f"{manifest['input_file_count']} JSON file(s) as run {manifest['run_id']}."
+        )
+        return
+
     load_dotenv()
     api_key = os.environ.get("FOODB_API_KEY")
     if not api_key:
