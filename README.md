@@ -242,7 +242,11 @@ python -m openfoodcl_ai.ingestion.flavordb /path/to/entity.json
 Multiple selected entity files can be passed in one run. The importer validates
 entity and molecule identifiers, preserves the original JSON in `data/raw/`,
 and stages source-shaped records in `data/staged/flavordb/`. It does not call
-FlavorDB or crawl the site. FlavorDB data is licensed CC BY-NC-SA 3.0: use it
+FlavorDB or crawl the site. The entity page and download links it records
+(`entity_details?id=N`, `entities_json?id=N`) are unverified patterns: the
+[How To Use page](https://cosylab.iiitd.edu.in/flavordb/how_to_use) and FAQ
+describe download buttons but document no URLs, so staged records mark them
+`source_url_status: unverified_pattern`. FlavorDB data is licensed CC BY-NC-SA 3.0: use it
 only non-commercially, attribute FlavorDB and its cited paper, and share
 adaptations under the same license. See the [official FAQ](https://cosylab.iiitd.edu.in/flavordb/faq)
 and [license](https://creativecommons.org/licenses/by-nc-sa/3.0/). The FAQ

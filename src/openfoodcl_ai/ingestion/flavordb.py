@@ -25,6 +25,11 @@ CITATION_URL = (
     "https://academic.oup.com/nar/article/doi/10.1093/nar/gkx957/4559748/"
     "FlavorDB-a-database-of-flavor-molecules"
 )
+# Unverified URL patterns: FlavorDB's How To Use page and FAQ describe JSON
+# download buttons on entity pages but document no URL patterns (checked
+# 2026-12-03). Staged records carry SOURCE_URL_STATUS so these links are not
+# mistaken for confirmed source references.
+SOURCE_URL_STATUS = "unverified_pattern"
 ENTITY_DOWNLOAD_URL = (
     "https://cosylab.iiitd.edu.in/flavordb/entities_json?id={entity_id}"
 )
@@ -78,6 +83,7 @@ def run_ingestion(
         "citation": ATTRIBUTION,
         "citation_url": CITATION_URL,
         "use_restriction": USE_RESTRICTION,
+        "source_url_status": SOURCE_URL_STATUS,
         "input_file_count": len(entities),
         "entity_count": len(entities),
         "molecule_count": molecule_count,
@@ -101,6 +107,7 @@ def run_ingestion(
                 "source_download_url": ENTITY_DOWNLOAD_URL.format(
                     entity_id=entity_id
                 ),
+                "source_url_status": SOURCE_URL_STATUS,
                 "license": LICENSE,
                 "license_url": LICENSE_URL,
                 "attribution": ATTRIBUTION,

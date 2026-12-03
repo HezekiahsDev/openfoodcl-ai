@@ -57,6 +57,8 @@ class FlavorDBPipelineTests(unittest.TestCase):
                     }
                 ],
             )
+            self.assertEqual(staged["source_url_status"], "unverified_pattern")
+            self.assertEqual(manifest["source_url_status"], "unverified_pattern")
             self.assertEqual(manifest["entity_count"], 1)
             self.assertEqual(manifest["molecule_count"], 1)
             self.assertEqual(manifest["validation_status"], "passed")
