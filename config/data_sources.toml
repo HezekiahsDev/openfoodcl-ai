@@ -80,7 +80,7 @@ review_status = "noncommercial_only_bulk_access_unverified"
 intended_use = "Non-commercial local flavor-molecule and ingredient reference"
 ingestion_status = "Offline importer implemented for manually downloaded entity and molecule JSON; no bulk API verified"
 
-# Planned sources: no importer yet. Terms checked against each source's own
+# Planned sources (CulinaryDB is now implemented; the rest have no importer yet). Terms checked against each source's own
 # pages on 2026-12-03; "unconfirmed" means those pages did not state it.
 
 [[sources]]
@@ -89,12 +89,14 @@ name = "CulinaryDB"
 homepage_url = "https://cosylab.iiitd.edu.in/culinarydb/"
 license = "CC BY-NC-SA 3.0 Unported"
 license_url = "https://creativecommons.org/licenses/by-nc-sa/3.0/"
-access_method = "Single zip download of four CSV files; no login stated"
+download_url = "https://cosylab.iiitd.edu.in/culinarydb/static/data/CulinaryDB.zip"
+access_method = "Single zip download of four CSV files; no login stated; staged locally without automated requests"
 files = ["01_Recipe_Details.csv", "02_Ingredients.csv", "03_Compound_Ingredients.csv", "04_Recipe-Ingredients_Aliases.csv"]
+checked_release = "CulinaryDB.zip, 5,310,046 bytes, last modified 2022-02-04, sha256 ca8bd2e94e31990f7c5c0989ee9409a7959b05bc3daf9acabba93f2f8ef52b4e (checked 2026-12-03)"
+checked_release_row_counts = { recipes = 45772, ingredients = 930, compound_ingredients = 103, recipe_ingredients = 456279 }
 intended_use = "Recipe ingredient co-occurrence for culinary plausibility"
 review_status = "license_stated;flavordb_entity_id_equivalence_unconfirmed"
-ingestion_status = "planned_not_implemented"
-priority = 1
+ingestion_status = "Offline importer implemented for the release zip or its extracted CSV files"
 
 [[sources]]
 id = "pubchem"

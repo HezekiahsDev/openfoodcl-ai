@@ -54,7 +54,7 @@ Education), SDG 9 (Industry, Innovation and Infrastructure) and SDG 12
    flavor enhancers and intense sweeteners.
 3. **Find natural alternatives for that job.** Draw on ingredient data:
    nutrients (USDA FoodData Central), food compounds (FooDB), flavor molecules
-   (FlavorDB) and, later, how ingredients are combined in real recipes.
+   (FlavorDB) and how ingredients are combined in real recipes (CulinaryDB).
 4. **Suggest only what the evidence supports.** An alternative is suggested
    only where a role has enough evidence, with its sources and limits shown.
    Otherwise the app says there isn't enough evidence.
@@ -255,6 +255,7 @@ and they will only appear where the evidence supports them.
   - FooDB food constituents, from the API, saved API responses, or the bulk
     CSV and JSON releases
   - FlavorDB ingredient and flavor-molecule JSON files you download yourself
+  - CulinaryDB's 45,772 recipes from 26 cuisines and the ingredients each uses
 
 **Not built yet:** linking records across sources, category analytics,
 ingredient suggestions and scheduled refreshes. See the [roadmap](#roadmap).
@@ -289,16 +290,17 @@ seconds apart to respect the source's rate limit, so it takes about 30 seconds.
 | [USDA FoodData Central](https://fdc.nal.usda.gov/) | Nutrient reference values for ingredients | API search; needs `FDC_API_KEY` | CC0 1.0 |
 | [FooDB](https://foodb.ca/) | Food compounds and how much of each a food contains | API (`FOODB_API_KEY`), saved responses, or local bulk releases | Reported non-commercial; unverified |
 | [FlavorDB](https://cosylab.iiitd.edu.in/flavordb/) | Flavor molecules found in each ingredient | JSON files downloaded by hand; no network requests | CC BY-NC-SA 3.0 |
+| [CulinaryDB](https://cosylab.iiitd.edu.in/culinarydb/) | Which ingredients real recipes combine, across 26 cuisines | Release zip (5.3 MB) downloaded by hand; no network requests | CC BY-NC-SA 3.0 |
 
-Planned, not yet implemented: CulinaryDB (recipe ingredient co-occurrence),
-PubChem (molecule structures and properties), Pyrfume (odor descriptors),
-Recipe1M+ and Food.com (recipes and ratings). Their terms still need checking.
+Planned, not yet implemented: PubChem (molecule structures and properties),
+Pyrfume (odor descriptors), Recipe1M+ and Food.com (recipes and ratings). Their
+terms still need checking.
 
 Every source has its own terms. Check them before downloading, and especially
 before publishing anything derived from the data. FooDB's license is
-unconfirmed, so don't redistribute FooDB data yet. FlavorDB data may only be
-used non-commercially, with attribution, and adaptations must be shared under
-the same license.
+unconfirmed, so don't redistribute FooDB data yet. FlavorDB and CulinaryDB
+data may only be used non-commercially, with attribution, and adaptations must
+be shared under the same license.
 
 [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md) has the full details for each
 importer: limits, what each one checks, and what is still unverified.
@@ -323,6 +325,9 @@ python -m openfoodcl_ai.ingestion.foodb_csv --json-dir /path/to/foodb_json --com
 
 # FlavorDB: ingredient (entity) and molecule JSON files you downloaded
 python -m openfoodcl_ai.ingestion.flavordb /path/to/entity.json /path/to/molecule.json
+
+# CulinaryDB: the release zip you downloaded, or a folder of its CSV files
+python -m openfoodcl_ai.ingestion.culinarydb /path/to/CulinaryDB.zip
 ```
 
 ## How the data flows
@@ -384,7 +389,8 @@ Commit messages use `feat:`, `fix:` or `chore:` prefixes; see
 3. Link ingredients across sources, recording how each match was made and
    keeping uncertain matches reviewable.
 4. Add descriptive analysis by product category and additive role.
-5. Import CulinaryDB, then look up staged FlavorDB molecules in PubChem.
+5. Check whether CulinaryDB and FlavorDB share entity IDs, then look up
+   staged FlavorDB molecules in PubChem.
 6. Build a reviewed catalogue of candidate ingredients for each role.
 7. Suggest ingredients only where a role has enough evidence. Preservation
    stays discovery-only, with no shelf-life guidance.

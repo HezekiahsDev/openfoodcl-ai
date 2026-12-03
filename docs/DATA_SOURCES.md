@@ -17,6 +17,7 @@ intended deployment. Publicly accessible does not mean unrestricted.
 | USDA FoodData Central | Nutrition reference for candidate ingredients | Bounded API searches limited to Foundation and SR Legacy records; keep FDC IDs and original nutrient fields | Reference data; refresh manually or periodically |
 | FooDB | Food constituents and food-compound relationships | Food-table importer uses the supplied Food report route; API key required; license and download contents remain unverified | Food-table staging only |
 | FlavorDB | Ingredient-to-flavor-molecule associations and pairing evidence | Manually download selected entity and molecule JSON exports; the local importer makes no network requests | Offline entity and molecule staging only; CC BY-NC-SA 3.0 |
+| CulinaryDB | Recipe ingredient co-occurrence across regional cuisines, for culinary plausibility | Manually download the release zip; the local importer makes no network requests | Static release (last modified 2022-02-04); CC BY-NC-SA 3.0 |
 
 All importers write raw inputs and run manifests to `data/raw/` and validated,
 source-shaped records to `data/staged/`. These folders are git-ignored; never
@@ -190,6 +191,58 @@ entity export includes a molecule's `fooddb_id`, the staged record preserves a
 link to that specific FooDB compound record; this is record-level provenance,
 not a claim that every FlavorDB value came from FooDB.
 
+## CulinaryDB
+
+[CulinaryDB](https://cosylab.iiitd.edu.in/culinarydb/) is published by the same
+IIIT-Delhi lab as FlavorDB, as one zip of four CSV files. Download
+`CulinaryDB.zip` (5.3 MB) from its page and pass it to the importer, or pass a
+folder holding the extracted CSV files:
+
+```bash
+python -m openfoodcl_ai.ingestion.culinarydb /path/to/CulinaryDB.zip
+```
+
+The importer reads the zip in memory (it never extracts it), makes no network
+requests, and stages every table in about ten seconds. The release checked on
+2026-12-03 (last modified 2022-02-04) contains:
+
+| File | Staged as | Rows | Contents |
+|---|---|---|---|
+| `01_Recipe_Details.csv` | `recipes.jsonl` | 45,772 | Recipe ID, title, source website and cuisine (26 cuisines) |
+| `02_Ingredients.csv` | `ingredients.jsonl` | 930 | Ingredient name, synonyms, entity ID (0–1002) and category |
+| `03_Compound_Ingredients.csv` | `compound_ingredients.jsonl` | 103 | Mixtures such as garam masala, with entity ID (2000–2102) and constituent ingredients |
+| `04_Recipe-Ingredients_Aliases.csv` | `recipe_ingredients.jsonl` | 456,279 | Each recipe's ingredients: original name, aliased name and entity ID |
+
+Raw CSV copies and the manifest go to `data/raw/culinarydb/`; staged tables go
+to `data/staged/culinarydb/` as JSON Lines (one record per line), with the
+license and attribution in `source.json` and the manifest. Values are kept as
+the original text, including trailing spaces in aliased names, and the
+release's own column names are kept, including the compound table's lowercase
+`entity_id` and its "Contituent Ingredients" spelling. Synonyms use `=` inside
+multi-word names (for example `corn=flour`).
+
+The run fails on a missing file or column, a malformed row, a non-numeric ID, a
+repeated recipe or entity ID, or an entity ID used by both ingredients and
+compound ingredients. Gaps that don't stop the run are counted in the
+manifest's quality report. In the checked release, every recipe-ingredient row
+resolves to a known recipe and entity, 23 recipes have no ingredients, and
+37,714 recipe–entity pairs appear more than once (for example "capsicum" and
+"green bell pepper" in the same recipe both map to bell pepper). The manifest
+also records the zip's checksum and whether it matches the checked release.
+
+Recipes come from four websites (Allrecipes, Food Network, Epicurious and
+Tarla Dalal); the release has titles and ingredient lists, not instructions.
+Its ingredient categories include `Additive`, with entries such as monosodium
+glutamate, citric acid, pectin and food coloring, which makes it useful for
+seeing how recipes use additives alongside whole ingredients.
+
+CulinaryDB's page says its aliased ingredient names come "from FlavorDB or
+Compound Ingredient", but it doesn't say that its entity IDs equal FlavorDB's.
+Staged records therefore make no FlavorDB link, and the manifest marks the
+equivalence as unconfirmed until it is checked against FlavorDB exports.
+CulinaryDB is licensed CC BY-NC-SA 3.0: non-commercial use only, with
+attribution, and adaptations shared under the same license.
+
 ## Planned sources (not implemented)
 
 These candidates fill gaps the current sources leave. None has an importer yet,
@@ -199,13 +252,12 @@ and each still needs its access terms checked before any data is downloaded.
 
 | Source | Gap it fills | What is known | Still to check |
 |---|---|---|---|
-| [CulinaryDB](https://cosylab.iiitd.edu.in/culinarydb/) (IIIT-Delhi) | Recipe ingredient co-occurrence across regional cuisines, for culinary plausibility | Single zip of four CSV files; no login stated; CC BY-NC-SA 3.0 Unported. `04_Recipe-Ingredients_Aliases.csv` links each recipe ingredient to an aliased name "from FlavorDB or Compound Ingredient" with an Entity ID | Whether its Entity IDs equal FlavorDB entity IDs; download size; record counts |
 | [PubChem](https://pubchem.ncbi.nlm.nih.gov/) (NIH) | Structures, identifiers and properties for the PubChem IDs that FlavorDB uses as its molecule key | NCBI places no restrictions on molecular data it holds, but some deposited material carries the depositor's terms | PUG-REST request limits (the docs did not load); a bounded lookup of only staged PubChem IDs would need its own rate limit |
 | [Pyrfume](https://pyrfume.org/) data (GoodScents, Leffingwell) | Human odor descriptors that FlavorDB lacks | Public GitHub repository; the MIT license covers the code, not the datasets. The GoodScents folder is a 2022 web scrape of The Good Scents Company site | Each dataset's upstream terms; Leffingwell's terms (in its readme PDF, not yet read) |
 | [Recipe1M+](http://im2recipe.csail.mit.edu/) (MIT) | Large-scale recipe co-occurrence; about 50,000 recipes carry nutrition data | Project page says "code, data and models are publicly available" and gives citations | Dataset access page and terms of use (not linked from the project page); download size |
 | [Food.com Recipes and Interactions](https://www.kaggle.com/datasets/shuyangli94/food-com-recipes-and-user-interactions) (Kaggle) | User ratings for preference models | Hosted on Kaggle | License, files and account requirements (the page did not render) |
 
-Suggested order: CulinaryDB first (small, terms stated, built to pair with
-FlavorDB), then a bounded PubChem lookup for staged FlavorDB molecules. Recipe1M+
+Suggested order: a bounded PubChem lookup for staged FlavorDB molecules first.
+Recipe1M+
 and Food.com are large and their terms unconfirmed; Pyrfume's datasets need
 per-dataset license review before use.

@@ -39,7 +39,7 @@ The software ingests permitted product and ingredient data; normalizes records; 
 
 - Source data must not be used or redistributed until its license, attribution, and access terms are reviewed.
 - Open Food Facts and other sources may impose attribution, share-alike, rate-limit, or API requirements; these must be honored.
-- Recipe datasets are optional until permitted use is established. Candidate sources not yet implemented (CulinaryDB, PubChem, Pyrfume, Recipe1M+, Food.com) are listed in `config/data_sources.toml` with `ingestion_status = "planned_not_implemented"` and their unchecked terms. “Free to access” does not by itself mean unrestricted or commercially reusable.
+- Recipe datasets are optional until permitted use is established. Candidate sources not yet implemented (PubChem, Pyrfume, Recipe1M+, Food.com) are listed in `config/data_sources.toml` with `ingestion_status = "planned_not_implemented"` and their unchecked terms. “Free to access” does not by itself mean unrestricted or commercially reusable.
 - Missing, stale, or unmatched data must remain distinguishable from measured zero values.
 - An E-number range may indicate a broad additive class, but shall not alone be used to infer that a substance is synthetic, unsafe, or suitable for a particular replacement.
 - A model score is not a sensory equivalence, health outcome, regulatory status, or safety result.
@@ -150,6 +150,12 @@ Static scientific/reference data may be refreshed manually or periodically. Dyna
 - **FR-052:** FlavorDB data shall be marked CC BY-NC-SA 3.0 and non-commercial only; attribution and share-alike requirements shall remain visible in staged records and manifests.
 - **FR-057:** The FlavorDB importer shall treat a JSON object with `entity_id` as an entity export and one with `pubchem_id` and no `entity_id` as a molecule export, reject other objects and molecules repeated across input files, and mark molecule records as having no documented source URL and an unverified export schema.
 - **FR-053:** Where a FlavorDB molecule export includes an upstream FooDB identifier, the importer shall preserve a link to that specific FooDB compound record without implying that all FlavorDB data originated from FooDB.
+
+### 4.11 CulinaryDB ingestion
+
+- **FR-058:** The CulinaryDB importer shall read a manually downloaded release zip, or a folder of its four CSV files, without network requests or extracting the zip to disk, and shall stage the recipe, ingredient, compound-ingredient and recipe-ingredient tables with their original column names and text values.
+- **FR-059:** The importer shall fail on a missing file or column, a malformed row, a non-numeric ID, a repeated recipe or entity ID, or an entity ID shared by ingredients and compound ingredients; it shall count unknown references, recipes without ingredients and repeated recipe–entity pairs in the manifest's quality report.
+- **FR-060:** CulinaryDB data shall be marked CC BY-NC-SA 3.0 and non-commercial only in staged output and manifests, and the importer shall not link CulinaryDB entity IDs to FlavorDB until their equivalence has been verified.
 
 ## 5. External interface requirements
 

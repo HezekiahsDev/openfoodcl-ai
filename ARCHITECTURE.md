@@ -32,7 +32,7 @@ role-specific candidate generation, and scheduled refresh remain planned.
 ## 3. System context
 
 ```text
- USDA FoodData Central     Open Food Facts     (Flavor DB and FooDB)  --- more to come
+ USDA FoodData Central     Open Food Facts     (FlavorDB, FooDB, CulinaryDB)  --- more to come
           │                      │                          │
           └──────────────────────┴──────────────────────────┘
                                      │
@@ -82,6 +82,9 @@ Open Food Facts products or publish curated nutrition data. FlavorDB's official
 FAQ describes per-entity and molecule JSON downloads under CC BY-NC-SA 3.0.
 Its offline importer stages manually downloaded entity and molecule JSON with
 attribution and share-alike metadata; it makes no FlavorDB network requests.
+The CulinaryDB importer reads the manually downloaded release zip (four CSV
+files of recipes, ingredients, compound ingredients and recipe-ingredient
+links) in memory, validates its IDs, and stages each table as JSON Lines.
 The molecule export format is undocumented and unchecked against a real file. No bulk API
 has been confirmed. The supplied FooDB API documentation describes Food,
 Compound, and Content queries requiring an API key and identifies a Food report
