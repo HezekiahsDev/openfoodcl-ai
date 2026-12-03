@@ -301,7 +301,12 @@ and each still needs its access terms checked before any data is downloaded.
 | [Pyrfume](https://pyrfume.org/) data (GoodScents, Leffingwell) | Human odor descriptors that FlavorDB lacks | Public GitHub repository; the MIT license covers the code, not the datasets. The GoodScents folder is a 2022 web scrape of The Good Scents Company site | Each dataset's upstream terms; Leffingwell's terms (in its readme PDF, not yet read) |
 | [Recipe1M+](http://im2recipe.csail.mit.edu/) (MIT) | Large-scale recipe co-occurrence; about 50,000 recipes carry nutrition data | Project page says "code, data and models are publicly available" and gives citations | Dataset access page and terms of use (not linked from the project page); download size |
 | [Food.com Recipes and Interactions](https://www.kaggle.com/datasets/shuyangli94/food-com-recipes-and-user-interactions) (Kaggle) | User ratings for preference models | Hosted on Kaggle | License, files and account requirements (the page did not render) |
+| [Google Patents Public Data](https://github.com/google/patents-public-data) (BigQuery) | Evidence of whole-food replacements companies have patented for each additive role, such as natural colorants or clean-label emulsifiers | BigQuery dataset `patents-public-data.patents`, which Google's 2017 announcement described as "more than 90 million patent publications from 17 countries and US full text", provided by IFI CLAIMS Patent Services. That announcement credits it under CC BY 4.0. Public datasets can be queried without billing; "the first 1 TB per month is free". The example repository was archived on 2026-04-18 and says it is "not an official Google product" | The current data license (the CC BY 4.0 credit dates from 2017); table and field names; how much each query scans, since queries are paid for beyond the free tier |
+| [Google Knowledge Graph Search API](https://developers.google.com/knowledge-graph) | Matching ingredient names across sources (for example "capsicum" and "bell pepper") during entity resolution | Read-only API returning schema.org entities with descriptions and a match score; needs an API key; governed by the Google APIs Terms of Service. Google warns it is "not suitable for use as a production-critical service" and is migrating it to Cloud Enterprise Knowledge Graph, which it tells new users to use instead | Quota and cost; caching and storage terms; the replacement product's terms. Some descriptions carry Wikipedia's CC BY-SA license |
 
-Recipe1M+
-and Food.com are large and their terms unconfirmed; Pyrfume's datasets need
-per-dataset license review before use.
+Recipe1M+ and Food.com are large and their terms unconfirmed; Pyrfume's
+datasets need per-dataset license review before use. Google Patents is the
+most useful of the Google sources: query it narrowly (by classification code
+and keywords) to stay within BigQuery's free tier. Because Google is moving
+the Knowledge Graph Search API to a different product, entity resolution should
+not depend on it; an open alternative such as Wikidata may suit better.

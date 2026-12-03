@@ -142,3 +142,27 @@ intended_use = "User ratings for taste-preference models"
 review_status = "license_files_and_account_requirements_unconfirmed"
 ingestion_status = "planned_not_implemented"
 priority = 5
+
+[[sources]]
+id = "google_patents_public_data"
+name = "Google Patents Public Data"
+homepage_url = "https://github.com/google/patents-public-data"
+bigquery_dataset = "patents-public-data.patents"
+provider = "IFI CLAIMS Patent Services and Google"
+reported_license = "CC BY 4.0 per Google's 2017 announcement; current license unconfirmed"
+access_method = "BigQuery SQL; public datasets can be queried without billing, first 1 TB of queries per month free"
+intended_use = "Patented whole-food replacements for each additive role"
+review_status = "license_current_status_unconfirmed;example_repository_archived_2026-04-18"
+ingestion_status = "planned_not_implemented"
+priority = 6
+
+[[sources]]
+id = "google_knowledge_graph"
+name = "Google Knowledge Graph Search API"
+homepage_url = "https://developers.google.com/knowledge-graph"
+terms_url = "https://developers.google.com/knowledge-graph/terms"
+access_method = "Read-only REST API; API key required"
+intended_use = "Matching ingredient names across sources during entity resolution"
+review_status = "migrating_to_cloud_enterprise_knowledge_graph;not_for_production_critical_use;quota_unconfirmed"
+ingestion_status = "planned_not_implemented"
+priority = 7

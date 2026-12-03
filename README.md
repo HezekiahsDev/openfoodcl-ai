@@ -295,7 +295,10 @@ seconds apart to respect the source's rate limit, so it takes about 30 seconds.
 | [PubChem](https://pubchem.ncbi.nlm.nih.gov/) | Structure, formula, weight and other properties of each FlavorDB molecule | Batched API lookups, at most one request per second | NCBI: no restrictions on its molecular data |
 
 Planned, not yet implemented: Pyrfume (odor descriptors), Recipe1M+ and
-Food.com (recipes and ratings). Their terms still need checking.
+Food.com (recipes and ratings), Google Patents Public Data (patented
+whole-food replacements for each additive role) and the Google Knowledge Graph
+Search API (matching ingredient names across sources). Their terms still need
+checking.
 
 Every source has its own terms. Check them before downloading, and especially
 before publishing anything derived from the data. FooDB's license is

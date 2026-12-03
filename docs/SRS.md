@@ -39,7 +39,7 @@ The software ingests permitted product and ingredient data; normalizes records; 
 
 - Source data must not be used or redistributed until its license, attribution, and access terms are reviewed.
 - Open Food Facts and other sources may impose attribution, share-alike, rate-limit, or API requirements; these must be honored.
-- Recipe datasets are optional until permitted use is established. Candidate sources not yet implemented (Pyrfume, Recipe1M+, Food.com) are listed in `config/data_sources.toml` with `ingestion_status = "planned_not_implemented"` and their unchecked terms. “Free to access” does not by itself mean unrestricted or commercially reusable.
+- Recipe datasets are optional until permitted use is established. Candidate sources not yet implemented (Pyrfume, Recipe1M+, Food.com, Google Patents Public Data, Google Knowledge Graph Search API) are listed in `config/data_sources.toml` with `ingestion_status = "planned_not_implemented"` and their unchecked terms. “Free to access” does not by itself mean unrestricted or commercially reusable.
 - Missing, stale, or unmatched data must remain distinguishable from measured zero values.
 - An E-number range may indicate a broad additive class, but shall not alone be used to infer that a substance is synthetic, unsafe, or suitable for a particular replacement.
 - A model score is not a sensory equivalence, health outcome, regulatory status, or safety result.
