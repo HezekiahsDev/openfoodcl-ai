@@ -79,3 +79,60 @@ molecule_export_status = "Importer implemented; molecule JSON fields and downloa
 review_status = "noncommercial_only_bulk_access_unverified"
 intended_use = "Non-commercial local flavor-molecule and ingredient reference"
 ingestion_status = "Offline importer implemented for manually downloaded entity and molecule JSON; no bulk API verified"
+
+# Planned sources: no importer yet. Terms checked against each source's own
+# pages on 2026-12-03; "unconfirmed" means those pages did not state it.
+
+[[sources]]
+id = "culinarydb"
+name = "CulinaryDB"
+homepage_url = "https://cosylab.iiitd.edu.in/culinarydb/"
+license = "CC BY-NC-SA 3.0 Unported"
+license_url = "https://creativecommons.org/licenses/by-nc-sa/3.0/"
+access_method = "Single zip download of four CSV files; no login stated"
+files = ["01_Recipe_Details.csv", "02_Ingredients.csv", "03_Compound_Ingredients.csv", "04_Recipe-Ingredients_Aliases.csv"]
+intended_use = "Recipe ingredient co-occurrence for culinary plausibility"
+review_status = "license_stated;flavordb_entity_id_equivalence_unconfirmed"
+ingestion_status = "planned_not_implemented"
+priority = 1
+
+[[sources]]
+id = "pubchem"
+name = "PubChem"
+homepage_url = "https://pubchem.ncbi.nlm.nih.gov/"
+api_documentation_url = "https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest"
+policy_url = "https://www.ncbi.nlm.nih.gov/home/about/policies/"
+reported_terms = "NCBI places no restrictions on molecular data it holds; some deposited material carries the copyright holder's terms"
+intended_use = "Structures and properties for PubChem IDs already staged from FlavorDB"
+review_status = "request_limits_unconfirmed"
+ingestion_status = "planned_not_implemented"
+priority = 2
+
+[[sources]]
+id = "pyrfume"
+name = "Pyrfume data (GoodScents, Leffingwell)"
+homepage_url = "https://pyrfume.org/"
+repository_url = "https://github.com/pyrfume/pyrfume-data"
+code_license = "MIT (code only; datasets not covered)"
+intended_use = "Human odor descriptors to complement FlavorDB"
+review_status = "per_dataset_licenses_unconfirmed;goodscents_is_a_2022_web_scrape"
+ingestion_status = "planned_not_implemented"
+priority = 3
+
+[[sources]]
+id = "recipe1m_plus"
+name = "Recipe1M+"
+homepage_url = "http://im2recipe.csail.mit.edu/"
+intended_use = "Large-scale recipe co-occurrence; about 50,000 recipes with nutrition data"
+review_status = "access_page_and_terms_unconfirmed"
+ingestion_status = "planned_not_implemented"
+priority = 4
+
+[[sources]]
+id = "foodcom_interactions"
+name = "Food.com Recipes and Interactions"
+homepage_url = "https://www.kaggle.com/datasets/shuyangli94/food-com-recipes-and-user-interactions"
+intended_use = "User ratings for taste-preference models"
+review_status = "license_files_and_account_requirements_unconfirmed"
+ingestion_status = "planned_not_implemented"
+priority = 5

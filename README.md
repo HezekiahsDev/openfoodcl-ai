@@ -65,7 +65,26 @@ does not automatically mean unrestricted.
 | USDA FoodData Central | Nutrition reference for candidate ingredients | Bounded API searches limited to Foundation and SR Legacy records; keep FDC IDs and original nutrient fields | Reference data; refresh manually or periodically |
 | FooDB | Food constituents and food-compound relationships | Food-table importer uses the supplied Food report route; API key required; license and download contents remain unverified | Food-table staging only |
 | FlavorDB | Ingredient-to-flavor-molecule associations and pairing evidence | Manually download selected entity and molecule JSON exports; the local importer makes no network requests | Offline entity and molecule staging only; CC BY-NC-SA 3.0 |
-| Recipe/pairing dataset (to be selected) | Ingredient co-occurrence for culinary plausibility | Add only after confirming access, license, attribution, and deployment compatibility | Usually a versioned snapshot |
+
+### Planned sources (not implemented)
+
+These candidates fill gaps the current sources leave. None has an importer yet,
+and each still needs its access terms checked before any data is downloaded.
+"Unconfirmed" means the source's own pages did not state it when checked on
+2026-12-03.
+
+| Source | Gap it fills | What is known | Still to check |
+|---|---|---|---|
+| [CulinaryDB](https://cosylab.iiitd.edu.in/culinarydb/) (IIIT-Delhi) | Recipe ingredient co-occurrence across regional cuisines, for culinary plausibility | Single zip of four CSV files; no login stated; CC BY-NC-SA 3.0 Unported. `04_Recipe-Ingredients_Aliases.csv` links each recipe ingredient to an aliased name "from FlavorDB or Compound Ingredient" with an Entity ID | Whether its Entity IDs equal FlavorDB entity IDs; download size; record counts |
+| [PubChem](https://pubchem.ncbi.nlm.nih.gov/) (NIH) | Structures, identifiers and properties for the PubChem IDs that FlavorDB uses as its molecule key | NCBI places no restrictions on molecular data it holds, but some deposited material carries the depositor's terms | PUG-REST request limits (the docs did not load); a bounded lookup of only staged PubChem IDs would need its own rate limit |
+| [Pyrfume](https://pyrfume.org/) data (GoodScents, Leffingwell) | Human odor descriptors that FlavorDB lacks | Public GitHub repository; the MIT license covers the code, not the datasets. The GoodScents folder is a 2022 web scrape of The Good Scents Company site | Each dataset's upstream terms; Leffingwell's terms (in its readme PDF, not yet read) |
+| [Recipe1M+](http://im2recipe.csail.mit.edu/) (MIT) | Large-scale recipe co-occurrence; about 50,000 recipes carry nutrition data | Project page says "code, data and models are publicly available" and gives citations | Dataset access page and terms of use (not linked from the project page); download size |
+| [Food.com Recipes and Interactions](https://www.kaggle.com/datasets/shuyangli94/food-com-recipes-and-user-interactions) (Kaggle) | User ratings for preference models | Hosted on Kaggle | License, files and account requirements (the page did not render) |
+
+Suggested order: CulinaryDB first (small, terms stated, built to pair with
+FlavorDB), then a bounded PubChem lookup for staged FlavorDB molecules. Recipe1M+
+and Food.com are large and their terms unconfirmed; Pyrfume's datasets need
+per-dataset license review before use.
 
 The initial importer queries seasonings, sauces, beverages, snacks, desserts,
 and plant-based foods. It keeps records tagged NOVA group 4, deduplicates
