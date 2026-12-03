@@ -1,0 +1,16 @@
+{
+  "entity_id": 900001,
+  "category": "test-category",
+  "category_readable": "Test Category",
+  "entity_alias_readable": "Synthetic Example Ingredient",
+  "entity_alias_synonyms": "Synthetic Example",
+  "natural_source_name": "Synthetic Source",
+  "molecules": [
+    {
+      "pubchem_id": 900000001,
+      "common_name": "Synthetic Flavor Molecule",
+      "flavor_profile": "test-profile",
+      "fooddb_id": "FDB900001"
+    }
+  ]
+}

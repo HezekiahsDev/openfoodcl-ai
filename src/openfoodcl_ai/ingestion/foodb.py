@@ -1,7 +1,6 @@
 """Fetch and stage bounded FooDB food records."""
 
 import argparse
-import hashlib
 import json
 import os
 from collections.abc import Iterable
@@ -12,6 +11,8 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from dotenv import load_dotenv
+
+from openfoodcl_ai.ingestion._io import sha256_file, write_json_atomically
 
 API_URL = "https://foodb.ca/api/v1/foodreport/food"
 MAX_FOOD_NAMES_PER_RUN = 5
@@ -100,7 +101,7 @@ def run_ingestion(
         "raw_files": [],
         "staged_files": [],
     }
-    _write_json_atomically(manifest_path, manifest)
+    write_json_atomically(manifest_path, manifest)
 
     total_records = 0
     for query_index, food_name in enumerate(selected_names, start=1):
@@ -108,7 +109,7 @@ def run_ingestion(
             payload = fetch_food_results(food_name, api_key, page=1)
             foods = _extract_foods(payload)
         except (FooDBError, TypeError, ValueError) as error:
-            _write_json_atomically(
+            write_json_atomically(
                 manifest_path,
                 {
                     **manifest,
@@ -121,8 +122,8 @@ def run_ingestion(
 
         raw_path = raw_root / f"foodb_{run_id}_{query_index:02d}.json"
         staged_path = staged_run_root / f"food_{query_index:02d}.json"
-        _write_json_atomically(raw_path, payload)
-        _write_json_atomically(
+        write_json_atomically(raw_path, payload)
+        write_json_atomically(
             staged_path,
             {
                 "source": "FooDB",
@@ -132,22 +133,22 @@ def run_ingestion(
         )
         total_records += len(foods)
         manifest["raw_files"].append(
-            {"path": raw_path.name, "sha256": _sha256_file(raw_path)}
+            {"path": raw_path.name, "sha256": sha256_file(raw_path)}
         )
         manifest["staged_files"].append(
             {
                 "path": str(staged_path.relative_to(staged_root)),
-                "sha256": _sha256_file(staged_path),
+                "sha256": sha256_file(staged_path),
                 "record_count": len(foods),
             }
         )
         manifest["record_count"] = total_records
-        _write_json_atomically(manifest_path, manifest)
+        write_json_atomically(manifest_path, manifest)
 
     manifest["fetch_status"] = "passed"
     manifest["validation_status"] = "passed"
-    _write_json_atomically(manifest_path, manifest)
-    _write_json_atomically(staged_run_root / "manifest.json", manifest)
+    write_json_atomically(manifest_path, manifest)
+    write_json_atomically(staged_run_root / "manifest.json", manifest)
     return manifest
 
 
@@ -204,22 +205,6 @@ def _extract_foods(payload: Any) -> list[dict[str, Any]]:
             )
         foods.append(food)
     return foods
-
-
-def _write_json_atomically(
-    path: Path,
-    payload: dict[str, Any] | list[Any],
-) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary_path = path.with_suffix(f"{path.suffix}.tmp")
-    with temporary_path.open("w", encoding="utf-8") as file:
-        json.dump(payload, file, ensure_ascii=False, indent=2)
-        file.write("\n")
-    temporary_path.replace(path)
-
-
-def _sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def main() -> None:

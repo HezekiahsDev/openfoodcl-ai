@@ -1,0 +1,29 @@
+"""Shared atomic file-writing and hashing helpers for ingestion modules."""
+
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+
+def write_json_atomically(
+    path: Path,
+    payload: dict[str, Any] | list[Any],
+) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = path.with_suffix(f"{path.suffix}.tmp")
+    with temporary_path.open("w", encoding="utf-8") as file:
+        json.dump(payload, file, ensure_ascii=False, indent=2)
+        file.write("\n")
+    temporary_path.replace(path)
+
+
+def write_bytes_atomically(path: Path, payload: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = path.with_suffix(f"{path.suffix}.tmp")
+    temporary_path.write_bytes(payload)
+    temporary_path.replace(path)
+
+
+def sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()

@@ -140,6 +140,13 @@ Static scientific/reference data may be refreshed manually or periodically. Dyna
 - **FR-048:** The initial FooDB importer shall limit each run to five food-name queries, retrieve only the first page, validate food identifiers and names, and preserve source-shaped Food-table records.
 - **FR-049:** The system shall not publish or redistribute FooDB data until the source's data license and retention terms have been verified.
 
+### 4.10 FlavorDB ingestion
+
+- **FR-050:** The FlavorDB importer shall accept user-selected JSON exports downloaded from individual official entity pages and shall not make automated network requests or crawl FlavorDB.
+- **FR-051:** The importer shall validate entity and molecule identifiers and names, preserve the source-shaped entity export, and record its entity URL, attribution, and license.
+- **FR-052:** FlavorDB data shall be marked CC BY-NC-SA 3.0 and non-commercial only; attribution and share-alike requirements shall remain visible in staged records and manifests.
+- **FR-053:** Where a FlavorDB molecule export includes an upstream FooDB identifier, the importer shall preserve a link to that specific FooDB compound record without implying that all FlavorDB data originated from FooDB.
+
 ## 5. External interface requirements
 
 ### 5.1 User interface

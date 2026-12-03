@@ -64,7 +64,7 @@ does not automatically mean unrestricted.
 | Open Food Facts | Inspect products, nutrition, ingredients, NOVA tags, and additive tags across food categories | One bounded category-filtered API request per configured category; keep source product IDs | Dynamic; refresh manually and respect the search rate limit |
 | USDA FoodData Central | Nutrition reference for candidate ingredients | Bounded API searches limited to Foundation and SR Legacy records; keep FDC IDs and original nutrient fields | Reference data; refresh manually or periodically |
 | FooDB | Food constituents and food-compound relationships | Food-table importer uses the supplied Food report route; API key required; license and download contents remain unverified | Food-table staging only |
-| FlavorDB | Ingredient-to-flavor-molecule associations and pairing evidence | Official FAQ describes per-record JSON downloads under CC BY-NC-SA 3.0; non-commercial use only, bulk access not verified | Manual reference candidate |
+| FlavorDB | Ingredient-to-flavor-molecule associations and pairing evidence | Manually download selected entity JSON exports; the local importer makes no network requests | Offline entity staging only; CC BY-NC-SA 3.0 |
 | Recipe/pairing dataset (to be selected) | Ingredient co-occurrence for culinary plausibility | Add only after confirming access, license, attribution, and deployment compatibility | Usually a versioned snapshot |
 
 The initial importer queries seasonings, sauces, beverages, snacks, desserts,
@@ -205,6 +205,28 @@ python -m openfoodcl_ai.ingestion.foodb --food-name chickpeas mushrooms
 retention terms have been verified.** The Compound and Content tables are not
 implemented because their endpoint routes have not been confirmed. FooDB's
 download page is also still inaccessible from this environment.
+
+### Stage FlavorDB entity exports
+
+FlavorDB's official FAQ offers JSON downloads from individual entity pages.
+Download only the entities you need from the [FlavorDB site](https://cosylab.iiitd.edu.in/flavordb/)
+and pass the downloaded `.json` files to the offline importer:
+
+```bash
+python -m openfoodcl_ai.ingestion.flavordb /path/to/entity.json
+```
+
+Multiple selected entity files can be passed in one run. The importer validates
+entity and molecule identifiers, preserves the original JSON in `data/raw/`,
+and stages source-shaped records in `data/staged/flavordb/`. It does not call
+FlavorDB or crawl the site. FlavorDB data is licensed CC BY-NC-SA 3.0: use it
+only non-commercially, attribute FlavorDB and its cited paper, and share
+adaptations under the same license. See the [official FAQ](https://cosylab.iiitd.edu.in/flavordb/faq)
+and [license](https://creativecommons.org/licenses/by-nc-sa/3.0/). The FAQ
+lists FooDB among the sources used to compile flavor-molecule data. Where an
+entity export includes a molecule's `fooddb_id`, the staged record preserves a
+link to that specific FooDB compound record; this is record-level provenance,
+not a claim that every FlavorDB value came from FooDB.
 
 ## Recommendation behavior
 
