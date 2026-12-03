@@ -12,6 +12,33 @@ public nutrition, flavor-chemistry and culinary data.
 > or safety. Nothing here is health, food-safety, shelf-life or commercial
 > formulation advice.
 
+## Contents
+
+- [How it works](#how-it-works)
+- [Who it's for](#who-its-for)
+- [The six additive roles](#the-six-additive-roles)
+  - [Colorants (E100–E199)](#colorants-e100e199)
+  - [Preservatives (E200–E299)](#preservatives-e200e299)
+  - [Antioxidants and acidity regulators (E300–E399)](#antioxidants-and-acidity-regulators-e300e399)
+  - [Emulsifiers and thickeners (E400–E499)](#emulsifiers-and-thickeners-e400e499)
+  - [Flavor enhancers (E600–E699)](#flavor-enhancers-e600e699)
+  - [Intense sweeteners (E950–E969)](#intense-sweeteners-e950e969)
+  - [Additives outside the six roles](#additives-outside-the-six-roles)
+  - [Why an E-number is only a proxy](#why-an-e-number-is-only-a-proxy)
+- [Example](#example)
+- [Sustainable Development Goals](#sustainable-development-goals)
+- [What works today](#what-works-today)
+- [Quick start](#quick-start)
+- [Data sources](#data-sources)
+- [How the data flows](#how-the-data-flows)
+- [Project layout](#project-layout)
+- [Development](#development)
+- [Roadmap](#roadmap)
+- [Limitations](#limitations)
+- [Glossary](#glossary)
+- [License](#license)
+- [Documentation](#documentation)
+
 ## How it works
 
 1. **Find the additives.** Import real products from Open Food Facts and read
@@ -28,6 +55,182 @@ public nutrition, flavor-chemistry and culinary data.
 
 Steps 1 and 2 work today, and the data for step 3 can be imported. Linking that
 data together and making suggestions (steps 3 and 4) are next.
+
+## Who it's for
+
+- **Home cooks and food hobbyists** who want to cook with fewer additives and
+  need ideas for what does the same job in a recipe.
+- **Data-science learners** looking for a complete, real-world data project:
+  ingestion, validation, provenance, analysis and an app.
+- **Nutrition and culinary educators** who want to show what additives do and
+  where whole-food alternatives come from.
+- **Small food businesses** at the early idea stage. Any formulation must be
+  validated independently before it is made or sold.
+
+## The six additive roles
+
+Additives are grouped by their E-number, the code used for approved food
+additives in the EU and in many other countries. Each range of numbers
+roughly matches a job the additive does in food. The project looks for
+whole-food ingredients that can do the same job.
+
+| Role | E-number range | What the additives do | Natural directions to research |
+|---|---|---|---|
+| Colorants | E100–E199 | Add or restore color | Beetroot, turmeric, paprika, spirulina, red cabbage |
+| Preservatives | E200–E299 | Slow spoilage by microbes | Research only: vinegar, salt, sugar, fermentation |
+| Antioxidants and acidity regulators | E300–E399 | Slow rancidity and browning; adjust sourness | Citrus juice, rosemary, green tea |
+| Emulsifiers and thickeners | E400–E499 | Keep oil and water mixed; add body and texture | Egg yolk, mustard, chia, flax, oats, fruit pectin |
+| Flavor enhancers | E600–E699 | Add savory depth (umami) | Tomato, mushrooms, seaweed, aged cheese, miso |
+| Intense sweeteners | E950–E969 | Sweeten with few or no calories | Ripe fruit, dates, stevia leaf, monk fruit |
+
+The "natural directions" are areas the project will gather evidence for, not
+recommendations yet. Each role below gives example additives, alternatives
+and their trade-offs.
+
+### Colorants (E100–E199)
+
+Colorants give food a consistent, appealing color, or replace color lost in
+processing.
+
+- **Examples:** E102 tartrazine (yellow) and E129 Allura Red AC are synthetic
+  dyes. E150a–d are caramel colors. Several colorants already come from plants
+  or insects: E100 curcumin (from turmeric), E120 carmine (from cochineal
+  insects), E160c paprika extract and E162 beetroot red.
+- **Whole-food alternatives to research:** beetroot for red and pink, turmeric
+  for yellow, paprika for orange-red, spinach for green, spirulina or
+  butterfly pea flower for blue, and red cabbage or purple carrot for purple.
+- **Trade-offs:** natural pigments can fade with heat or light, change color
+  with acidity (red cabbage turns blue as acidity falls), and carry their own
+  flavor.
+
+### Preservatives (E200–E299)
+
+Preservatives slow the growth of bacteria, yeasts and molds, extending shelf
+life.
+
+- **Examples:** E202 potassium sorbate, E211 sodium benzoate, E220 sulfur
+  dioxide and E250 sodium nitrite (used in cured meats). Some are familiar
+  food acids: E260 is acetic acid, the acid in vinegar, and E270 is lactic
+  acid, which fermentation produces.
+- **Traditional methods the project studies:** acidity (vinegar, citrus),
+  salt, sugar, fermentation, drying and cold storage.
+- **Safety boundary:** this role is **research and discovery only**. Spoilage
+  control is a food-safety matter, so the project gives no use levels,
+  shelf-life estimates or claims that an ingredient controls microbes.
+
+### Antioxidants and acidity regulators (E300–E399)
+
+These additives slow fats going rancid and cut fruit turning brown, or adjust
+how sour a food is.
+
+- **Examples:** E300 ascorbic acid (vitamin C), E306–E309 tocopherols (vitamin
+  E), E320 BHA and E321 BHT (synthetic antioxidants), E330 citric acid, E338
+  phosphoric acid (common in cola), and E392 rosemary extract.
+- **Whole-food alternatives to research:** lemon or lime juice and acerola
+  (vitamin C), rosemary, green tea, and nuts and seeds rich in vitamin E.
+- **Trade-offs:** whole foods bring flavor and are less consistent in strength.
+  This range also contains additives with other jobs: E322 lecithins, for
+  instance, are emulsifiers.
+
+### Emulsifiers and thickeners (E400–E499)
+
+Emulsifiers keep oil and water mixed. Thickeners, stabilizers and gelling
+agents give body, prevent separation and set gels.
+
+- **Examples:** E407 carrageenan (from red seaweed), E410 locust bean gum,
+  E412 guar gum, E415 xanthan gum, E440 pectins, E466 carboxymethyl cellulose
+  and E471 mono- and diglycerides of fatty acids.
+- **Whole-food alternatives to research:** egg yolk and mustard (classic
+  emulsifiers in mayonnaise and dressings), chia and ground flax (form gels
+  with water), oats, okra, apples and citrus peel (rich in pectin), and root
+  starches such as arrowroot.
+- **Trade-offs:** whole-food thickeners can change flavor and appearance and
+  may not survive freezing or long storage the same way.
+
+### Flavor enhancers (E600–E699)
+
+Flavor enhancers add or deepen savory taste (umami).
+
+- **Examples:** E621 monosodium glutamate (MSG), E627 disodium guanylate,
+  E631 disodium inosinate and E635 disodium 5'-ribonucleotides.
+- **Whole-food alternatives to research:** ripe tomatoes, mushrooms
+  (especially dried shiitake), kombu and other seaweeds, aged cheeses such as
+  Parmesan, and fermented foods such as miso and soy sauce.
+- **Note:** many of these foods taste savory because they naturally contain
+  glutamate, the same molecule MSG provides. FooDB and FlavorDB data can show
+  this compound-level overlap.
+
+### Intense sweeteners (E950–E969)
+
+Intense sweeteners are many times sweeter than sugar, so tiny amounts sweeten
+with few or no calories.
+
+- **Examples:** E950 acesulfame K, E951 aspartame, E952 cyclamates, E954
+  saccharin, E955 sucralose and E960 steviol glycosides (purified from the
+  stevia plant).
+- **Whole-food alternatives to research:** ripe or dried fruit, dates and fruit
+  purées, whole stevia leaf, monk fruit, and spices such as cinnamon and
+  vanilla that make food seem sweeter.
+- **Trade-offs:** fruit-based sweetness adds sugar and calories, which is the
+  opposite of what an intense sweetener is for. Each alternative is compared
+  on measured nutrients such as sugar per serving, not called "healthier".
+
+### Additives outside the six roles
+
+Some E-numbers fall outside the six ranges and are left unclassified rather
+than guessed:
+
+- **E500–E599:** acidity regulators and anti-caking agents.
+- **E700–E799:** antibiotics.
+- **E900–E949 and E970–E999:** glazing agents, packaging gases and others.
+- **E1000 and above** (four-digit codes): for example, modified starches.
+
+### Why an E-number is only a proxy
+
+An E-number range is a rough guide to an additive's job, not a precise label:
+
+- **It doesn't say whether an additive is synthetic.** E100 comes from
+  turmeric and E162 from beetroot.
+- **It doesn't say whether an additive is safe or unsafe.** An E-number means
+  the additive was assessed for food use in the EU, and approvals change: E171
+  titanium dioxide was withdrawn in 2022. Rules also differ between countries.
+- **One additive can do several jobs**, and ranges overlap: the E300 range
+  includes emulsifiers as well as antioxidants.
+
+So the app labels every role as a proxy, keeps the original additive tags, and
+never calls an additive harmful because of its number.
+
+## Example
+
+A hypothetical strawberry yogurt drink lists E120 (carmine), E412 (guar gum)
+and E955 (sucralose). The project would show:
+
+| Additive | Role | Alternatives to research |
+|---|---|---|
+| E120 carmine | Colorant | Beetroot or strawberry purée for pink color |
+| E412 guar gum | Thickener | Chia, oats, or more fruit for body |
+| E955 sucralose | Intense sweetener | Ripe fruit or dates, with the added sugar shown |
+
+Steps 1 and 2 (the first two columns) work today. Suggestions are planned,
+and they will only appear where the evidence supports them.
+
+## Sustainable Development Goals
+
+The project relates to several of the United Nations'
+[Sustainable Development Goals](https://sdgs.un.org/goals). It supports these
+goals in a small way through information and education; it does not claim to
+measure progress toward them.
+
+| Goal | How the project contributes | What it doesn't claim |
+|---|---|---|
+| **SDG 3: Good Health and Well-being** | Makes what is in processed food visible and comparable, so people can make informed choices | That any food or alternative is healthier or prevents disease |
+| **SDG 4: Quality Education** (target 4.4, skills) | An open, documented, end-to-end data project for learners and educators | Formal curriculum or certification |
+| **SDG 9: Industry, Innovation and Infrastructure** (target 9.5, research and innovation) | Open tools that help small producers explore reformulation ideas early | Validated commercial formulations |
+| **SDG 12: Responsible Consumption and Production** (target 12.8, information and awareness) | Clear, sourced information on additives and whole-food alternatives | That natural ingredients are always more sustainable |
+
+Whole-food alternatives aren't automatically more sustainable: some need more
+land, water or transport than the additive they replace. The project compares
+measured properties and shows its sources instead of making blanket claims.
 
 ## What works today
 
@@ -133,14 +336,6 @@ folders are git-ignored.
 [ARCHITECTURE.md](ARCHITECTURE.md) describes the components, data flow and
 design decisions.
 
-## About the additive roles
-
-Products are grouped by E-number ranges, for example E100–E199 for colorants.
-This is a coarse proxy. A range doesn't show that an additive is synthetic or
-unsafe, or that it has only one function: E300–E399, for instance, contains
-more than antioxidants. The app labels these as role proxies, and tags outside
-the six ranges are left unclassified rather than guessed.
-
 ## Project layout
 
 ```text
@@ -202,6 +397,23 @@ Commit messages use `feat:`, `fix:` or `chore:` prefixes; see
 - Nothing here gives preservation, curing, shelf-life or food-safety
   guidance. Anyone making food for sale must validate formulations
   independently.
+
+## Glossary
+
+- **Additive:** a substance added to food for a technical purpose, such as
+  color, texture or shelf life.
+- **E-number:** the code for a food additive approved in the EU; many other
+  countries use the same numbers.
+- **Additive role:** the broad job an additive does. Here, one of six
+  E-number ranges.
+- **Whole food:** an ingredient used in a form close to how it grows, such as
+  a vegetable, fruit, grain or spice, rather than a purified extract.
+- **NOVA group 4:** "ultra-processed foods" in the NOVA classification used by
+  Open Food Facts.
+- **Provenance:** a record of where each value came from and when it was
+  retrieved.
+- **Raw, staged, curated:** the three data stages; see
+  [How the data flows](#how-the-data-flows).
 
 ## License
 
