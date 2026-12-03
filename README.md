@@ -6,7 +6,7 @@ broad additive roles. It is a transparent research and ideation tool; generated
 blends are not validated health, sensory, commercial formulation, or
 food-safety recommendations.
 
-See [PRD.md](PRD.md) for product goals and MVP scope, [SRS.md](SRS.md) for
+See [PRD.md](docs/PRD.md) for product goals and MVP scope, [SRS.md](docs/SRS.md) for
 software requirements and acceptance criteria, and [ARCHITECTURE.md](ARCHITECTURE.md)
 for system components, boundaries, and data flow.
 
@@ -188,8 +188,9 @@ claim that a candidate ensures safe storage or shelf life.
 ```text
 .
 ├── app.py                         # Streamlit entry point
-├── PRD.md                         # Product goals and MVP scope
-├── SRS.md                         # Functional and quality requirements
+├── docs/
+│   ├── PRD.md                     # Product goals and MVP scope
+│   └── SRS.md                     # Functional and quality requirements
 ├── ARCHITECTURE.md                # System components and data flow
 ├── README.md                      # Setup, architecture, and data workflow
 ├── config/

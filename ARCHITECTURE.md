@@ -216,6 +216,6 @@ they are not MVP requirements.
 
 ## 9. Related documents
 
-- [Product Requirements Document](PRD.md)
-- [Software Requirements Specification](SRS.md)
+- [Product Requirements Document](docs/PRD.md)
+- [Software Requirements Specification](docs/SRS.md)
 - [Project setup and data workflow](README.md)
