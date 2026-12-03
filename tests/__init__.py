@@ -1,0 +1,1 @@
+"""OpenFoodCL AI automated tests."""

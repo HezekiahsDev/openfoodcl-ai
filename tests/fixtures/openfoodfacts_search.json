@@ -1,0 +1,38 @@
+{
+  "count": 4,
+  "products": [
+    {
+      "code": "0000000000001",
+      "product_name": "  Example   Savory Seasoning Cube ",
+      "brands": "Example Brand",
+      "categories_tags": ["en:bouillons", "en:seasonings"],
+      "ingredients_text": "Salt, vegetables, spices",
+      "nutriments": {
+        "sodium_100g": 12.5
+      },
+      "additives_tags": ["en:e621"],
+      "nova_group": 4,
+      "quantity": "10 g"
+    },
+    {
+      "code": "0000000000002",
+      "product_name": "Example Low Sodium Broth Powder",
+      "brands": "Example Pantry",
+      "categories_tags": ["en:broths"],
+      "ingredients_text": "Vegetable powder, herbs",
+      "nutriments": {},
+      "additives_tags": [],
+      "nova_group": "4",
+      "quantity": "50 g"
+    },
+    {
+      "code": "0000000000003",
+      "product_name": "Example Fruit Snack",
+      "additives_tags": ["en:e129"],
+      "nova_group": 3
+    },
+    {
+      "product_name": "Incomplete product without a barcode"
+    }
+  ]
+}

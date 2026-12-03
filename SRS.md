@@ -1,0 +1,258 @@
+# Software Requirements Specification
+
+## 1. Introduction
+
+### 1.1 Purpose
+
+This specification defines the initial software requirements for OpenFoodCL AI, described in [PRD.md](./PRD.md). The initial release is a CPU-friendly, local-first web application for exploring processed products and additive roles across six broad functional groups. It is not a validated food formulation, medical, or food-safety system.
+
+### 1.2 Scope
+
+The software ingests permitted product and ingredient data; normalizes records; classifies observed additive tags into coarse, documented E-number ranges; and displays product analysis, evidence-backed candidate ideas, provenance, and limitations. Candidate generation is conditional on adequate role-specific data and safety constraints.
+
+### 1.3 Terms
+
+- **Target:** A supported processed product or additive functional role selected for exploration.
+- **Candidate ingredient:** An ingredient eligible for a generated blend under the available metadata and user constraints.
+- **Blend:** A proposed set of ingredients and quantities; not a validated commercial formulation.
+- **Role proxy:** A coarse additive grouping inferred from an E-number range; it does not prove an additive's origin, safety, or exact use.
+- **Provenance:** Source identity, version/date, record reference, and any transformation relevant to a displayed value.
+- **Hard constraint:** A user-selected requirement that must be met, such as a sodium ceiling or excluded allergen.
+
+## 2. Overall description
+
+### 2.1 User classes
+
+- **Explorer:** Generates blends and reviews ingredient, nutrition, and matching evidence.
+- **Maintainer:** Configures data sources, executes refreshes, reviews data-quality reports, and publishes supported dataset versions.
+
+### 2.2 Operating environment
+
+- Python application, initially deployable locally on a CPU-only computer.
+- Streamlit UI; versioned JSON for the initial bounded dataset, with DuckDB
+  and/or Parquet available if later data volume warrants them.
+- Pandas or Polars for transformations; SciPy may be used for constrained optimization.
+- No GPU is required for the MVP.
+- Exact package versions and supported Python version are to be fixed in the implementation repository.
+
+### 2.3 Design constraints
+
+- Source data must not be used or redistributed until its license, attribution, and access terms are reviewed.
+- Open Food Facts and other sources may impose attribution, share-alike, rate-limit, or API requirements; these must be honored.
+- Recipe datasets are optional until permitted use is established. “Free to access” does not by itself mean unrestricted or commercially reusable.
+- Missing, stale, or unmatched data must remain distinguishable from measured zero values.
+- An E-number range may indicate a broad additive class, but shall not alone be used to infer that a substance is synthetic, unsafe, or suitable for a particular replacement.
+- A model score is not a sensory equivalence, health outcome, regulatory status, or safety result.
+
+### 2.4 Assumptions and dependencies
+
+- Source schemas and endpoints may change; each importer must validate expected fields.
+- Nutrition comparisons are only valid when serving basis and units are comparable.
+- Candidate eligibility depends on the completeness and reliability of ingredient, dietary, and allergen metadata.
+- Users understand that generated blends require their own taste testing and suitability checks.
+
+## 3. System context and data flow
+
+1. **Acquire:** Download permitted static reference data and query supported dynamic sources.
+2. **Stage:** Preserve raw source snapshots or references, retrieval timestamps, and source versions.
+3. **Validate and transform:** Check schema, normalize units and names, resolve entities, and produce quality reports.
+4. **Publish:** Expose a versioned analytical dataset to the app only after validation succeeds.
+5. **Recommend:** Filter candidates, rank them with available evidence, and solve for blend quantities under hard constraints.
+6. **Present:** Display results, provenance, uncertainty, and limitations.
+
+Static scientific/reference data may be refreshed manually or periodically. Dynamic product data may be refreshed on demand or on a schedule. Refresh cadence is configurable and must not be represented as real-time unless the source and system support it.
+
+## 4. Functional requirements
+
+### 4.1 Data source management
+
+- **FR-001:** The system shall maintain a source register containing source name, source URL or access method, license/terms reference, attribution obligations, retrieval date, and intended use.
+- **FR-002:** Each ingestion run shall record its start/end time, source version or retrieval date, record counts, validation outcome, and actionable error details.
+- **FR-003:** The system shall validate required fields and data types before publishing a dataset.
+- **FR-004:** A failed or incomplete refresh shall not silently replace the last known-good published dataset.
+- **FR-005:** The system shall preserve source identifiers and raw source values needed to trace transformed records.
+- **FR-006:** The system shall distinguish unavailable, missing, invalid, and measured-zero values.
+- **FR-007:** The system shall allow supported data sources to be refreshed manually; scheduled refresh is optional for local deployments.
+
+### 4.2 Cleaning and entity resolution
+
+- **FR-008:** The system shall normalize ingredient/product text for matching while retaining original names.
+- **FR-009:** The system shall normalize nutrient values to declared canonical units and retain source units and conversion metadata.
+- **FR-010:** The system shall associate cross-source ingredient matches with a match method and confidence/status.
+- **FR-011:** The system shall route ambiguous or low-confidence matches to a reviewable state rather than treating them as confirmed.
+- **FR-012:** The system shall produce a quality report containing unmatched records, missingness, invalid values, and duplicate counts.
+- **FR-013:** The system shall retain the basis for ingredient eligibility and functional-role labels, including source or curator and definition.
+
+### 4.3 Candidate generation
+
+- **FR-014:** The system shall support the configured additive-role groups: colorants, preservatives, antioxidants/acidity regulators, emulsifiers/thickeners, flavor enhancers, and intense sweeteners.
+- **FR-015:** The system shall label the evidence and classification basis for each candidate and additive-role mapping.
+- **FR-016:** The system shall return candidate recipes only when role-specific candidate and constraint data are available; otherwise it shall show a no-evidence state.
+- **FR-017:** The system shall not infer a replacement formula from an additive tag or role proxy alone.
+- **FR-018:** The system shall not calculate preservative use levels, give shelf-life or storage instructions, or claim that a candidate controls microbial growth.
+- **FR-019:** Users shall be able to apply supported dietary exclusions and relevant numeric constraints for eligible roles.
+- **FR-020:** The system shall filter ineligible candidates before ranking and optimization.
+- **FR-021:** The system shall expose recommendation signals and evidence coverage; similarity shall not be described as proof of sensory or functional equivalence.
+- **FR-022:** The system shall return a clear no-result or infeasible-constraint state when a supported blend cannot be calculated.
+- **FR-023:** Generated quantities shall be non-negative and sum to the requested batch size within a documented numeric tolerance.
+- **FR-024:** The optimizer shall enforce all configured hard constraints and shall not substitute missing nutrient values with zero.
+- **FR-025:** The system shall attach a generation timestamp, data version, method/version, constraint summary, and evidence references to each result.
+
+### 4.4 Recipe details and comparisons
+
+- **FR-026:** The result shall show ingredient names, quantities in supported units, preparation guidance, and applicable caveats.
+- **FR-027:** Preparation guidance shall come from curated rules or reviewed content; the system shall not invent food-safety, preservation, or shelf-life instructions.
+- **FR-028:** The system shall show source and serving basis for each nutrient comparison.
+- **FR-029:** The system shall suppress a direct comparison when the target and blend lack sufficiently comparable data, and explain why.
+- **FR-030:** The system shall not claim that a blend prevents disease, is medically appropriate, is allergen-safe, or is commercially shelf-stable.
+- **FR-031:** The system shall identify generated blends as experimental suggestions requiring sensory and suitability testing.
+
+### 4.5 User interface and analytics
+
+- **FR-032:** The UI shall provide a substitute-generation workflow, a result/evidence view, and an ingredient/product exploration view.
+- **FR-033:** The UI shall show data freshness and whether results are based on complete, partial, or limited evidence.
+- **FR-034:** The UI shall use explicit labels for estimates, unavailable data, and user-imposed constraints.
+- **FR-035:** The UI shall provide an actionable explanation when generation, data loading, or refresh fails.
+- **FR-036:** The exploratory dashboard shall distinguish descriptive analysis from causal or health claims.
+
+### 4.6 Feedback
+
+- **FR-037:** The UI may allow users to mark a suggestion as useful, unsuitable, or incorrect.
+- **FR-038:** If feedback is stored, the system shall disclose what is collected and where it is stored; the initial local-first release shall not transmit feedback to a third party without explicit configuration and notice.
+
+### 4.7 Additive-role classification and category analysis
+
+- **FR-039:** The system shall support the six configured additive-role groups and retain their versioned mapping definitions.
+- **FR-040:** The system shall preserve source additive tags and record the E-number range used for each role proxy.
+- **FR-041:** The UI shall not label an additive as synthetic, unsafe, or harmful solely from its E-number range.
+- **FR-042:** Users shall be able to filter the imported product sample by matched category and additive-role proxy.
+- **FR-043:** Products returned by multiple category queries shall be deduplicated by source product identifier while retaining all matched query categories.
+- **FR-044:** The importer shall use documented category filters, request only required fields, cap page size, and respect source API rate limits.
+
+## 5. External interface requirements
+
+### 5.1 User interface
+
+- Web UI shall work on common desktop browser sizes and remain usable on smaller screens.
+- Controls shall have clear labels, units, validation, and accessible text alternatives for charts.
+- Hard-constraint violations shall be prevented or surfaced before generation.
+
+### 5.2 Data interfaces
+
+- Importers shall use documented file formats or source APIs and validate source response status and schema.
+- API credentials, if later required, shall be provided through environment configuration or a secrets manager, never committed to source control.
+- Importers shall respect source rate limits and attribution requirements.
+
+### 5.3 Internal interfaces
+
+- Data-processing, candidate-ranking, optimization, and UI layers shall have explicit inputs and outputs so they can be tested independently.
+- Recommendation results shall include machine-readable ingredient quantities, constraint checks, provenance, and warnings.
+
+## 6. Non-functional requirements
+
+### 6.1 Correctness and reliability
+
+- **NFR-001:** Published data shall be immutable/versioned for a given application run.
+- **NFR-002:** Failed data refreshes shall preserve the previously published dataset and report the failure.
+- **NFR-003:** For each generated blend, automated checks shall verify quantity sum, non-negativity, sodium ceiling, and exclusions before display.
+- **NFR-004:** The application shall not silently swallow ingestion, solver, or data validation errors.
+
+### 6.2 Performance
+
+- **NFR-005:** On the target local environment, generation from an already-loaded dataset should complete within 3 seconds for the configured MVP ingredient catalogue under normal conditions.
+- **NFR-006:** Large source data shall be filtered/projected during ingestion where practical; the app shall not require loading an entire global product dump into memory.
+- Performance targets shall be measured and revised from observed data, not treated as claims about unspecified hardware.
+
+### 6.3 Usability and accessibility
+
+- **NFR-007:** A first-time user shall be able to complete a basic generation without command-line interaction.
+- **NFR-008:** Core information shall not be communicated by color alone.
+- **NFR-009:** Units, data limitations, dietary metadata coverage, and non-validation status shall be visible at the point of use.
+
+### 6.4 Maintainability and reproducibility
+
+- **NFR-010:** Ingestion and transformation steps shall be repeatable from documented configuration.
+- **NFR-011:** Data schema and transformation changes shall be version-controlled and covered by tests.
+- **NFR-012:** Randomized model steps, if any, shall use a recorded seed for reproducibility.
+- **NFR-013:** The project shall document setup, data-source terms, refresh procedure, and known limitations.
+
+### 6.5 Privacy and security
+
+- **NFR-014:** The MVP shall not require personal or health data.
+- **NFR-015:** User input shall be processed locally unless a hosted deployment explicitly documents otherwise.
+- **NFR-016:** Logs shall not include secrets or unnecessary user-provided data.
+
+## 7. Data requirements
+
+Each normalized record should retain, where available:
+
+- Stable internal identifier and original source identifier.
+- Source name, source record reference, retrieval/version date.
+- Original and normalized name.
+- Nutrient value, canonical unit, source unit, and serving basis.
+- Allergen/dietary metadata and its provenance.
+- Flavor or functional-role descriptors and their provenance.
+- Entity-match status/confidence.
+- Quality flags and missingness indicators.
+
+The implementation must not assume that every source contains all listed fields. Missing fields are represented explicitly.
+
+## 8. Recommendation and optimization behavior
+
+The recommendation pipeline shall:
+
+1. Resolve the requested target against supported target data.
+2. Apply dietary exclusions and ingredient eligibility rules.
+3. Rank remaining ingredients using available, documented evidence.
+4. Calculate quantities subject to total batch, sodium, and configured intensity constraints.
+5. Validate all hard constraints after solving.
+6. Return a result only if validation passes; otherwise return a meaningful infeasible/no-evidence message.
+
+Word2Vec, flavor-molecule similarity, or any single model is an implementation option, not a required claim of capability. The MVP may use transparent deterministic ranking if source coverage is insufficient for robust ML.
+
+## 9. Error handling
+
+The system shall distinguish at least:
+
+- Source unavailable or rate-limited.
+- Invalid or changed source schema.
+- Dataset validation failure.
+- Insufficient evidence or no candidate match.
+- Infeasible user constraints.
+- Optimization failure.
+- UI or storage failure.
+
+Each error shall be logged with enough diagnostic context for maintainers while avoiding secrets and unnecessary user data. The UI shall not present an error as a valid recommendation.
+
+## 10. Acceptance criteria
+
+The MVP is acceptable when:
+
+1. A user can inspect products and additive-role summaries for the configured multi-category dataset.
+2. A valid generated blend sums to the requested batch size within the documented tolerance.
+3. Automated tests cover the six role ranges, unknown tags, and cross-category product de-duplication.
+4. The UI makes clear that role ranges do not prove an additive is synthetic or unsafe.
+5. Candidate generation returns no result when role-specific evidence is missing.
+6. Preservation-role results do not include use levels, storage advice, or microbial-safety claims.
+7. Each displayed data-derived value links to a source/version or is explicitly labeled as unavailable.
+8. Missing values are not interpreted as zero, and failed refreshes do not replace the last known-good dataset.
+9. Setup and refresh instructions allow a maintainer to reproduce the published local dataset.
+
+## 11. Verification approach
+
+- Unit tests for normalization, unit conversion, matching states, constraint checks, and result validation.
+- Importer tests using small fixtures, including missing fields, malformed values, and schema changes.
+- Integration tests for a complete refresh into a temporary dataset and preservation of the prior dataset on failure.
+- Recommendation tests for supported role evidence, dietary exclusions, numeric boundaries, missing nutrition values, and infeasible constraints.
+- UI smoke tests for successful results, no-result states, stale data, and visible warnings.
+- Manual review of licenses, attribution, data freshness, and preparation guidance before release.
+
+## 12. Traceability
+
+| Product goal | Requirements |
+|---|---|
+| Trustworthy, traceable data | FR-001–FR-013, FR-028–FR-029, NFR-001–NFR-004 |
+| Useful constrained suggestions | FR-014–FR-025 |
+| Understandable and responsible UX | FR-026–FR-036, NFR-007–NFR-009 |
+| Reproducible, refreshable data flow | FR-002–FR-007, NFR-010–NFR-013 |
+| Local-first and privacy-conscious operation | NFR-014–NFR-016 |

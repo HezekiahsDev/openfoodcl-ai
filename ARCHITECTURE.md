@@ -1,0 +1,221 @@
+# OpenFoodCL AI Architecture
+
+## 1. Purpose and status
+
+This document describes the intended architecture for the OpenFoodCL AI MVP: a
+local-first application for exploring additive patterns and evidence-gated
+whole-food alternatives across six additive-role groups.
+
+The repository includes an Open Food Facts category importer, normalization,
+coarse E-number role classification, versioned local JSON snapshots,
+curated-data loading, and a role-filtered Streamlit product-browsing view.
+USDA ingestion, cross-source analysis, role-specific candidate generation,
+and scheduled refresh remain planned.
+
+## 2. Architectural principles
+
+- **Local-first:** the MVP should work on a personal computer without a GPU or
+  hosted database.
+- **Batch data, interactive app:** ingest and transform source data separately
+  from UI requests.
+- **Traceability:** retain source IDs, versions, retrieval dates, and
+  transformation metadata for displayed facts.
+- **Fail safely:** validate data before publishing; preserve the last
+  known-good dataset when a refresh fails.
+- **Explicit uncertainty:** missing, invalid, unavailable, and zero values are
+  distinct states.
+- **Interpretable recommendations:** show evidence and enforce constraints;
+  do not overstate similarity as sensory or health equivalence.
+- **Source-term compliance:** each dataset is reviewed for its license,
+  attribution, API, and retention requirements before use.
+
+## 3. System context
+
+```text
+ USDA FoodData Central     Open Food Facts     (Flavor DB and FooDB)  --- more to come
+          │                      │                          │
+          └──────────────────────┴──────────────────────────┘
+                                     │
+                      Category source adapters
+                                     │
+                      Raw snapshots + manifests
+                                     │
+                  Schema validation and staging
+                                     │
+               Normalization and entity resolution
+                                     │
+                 Quality checks and curated tables
+                       ┌─────────────┴─────────────┐
+                       │                           │
+                 Analytics tables          Recommendation engine
+                       │                           │
+                       └─────────────┬─────────────┘
+                                     │
+                              Streamlit UI
+```
+
+External sources are read-only inputs. The MVP does not write data back to
+those sources and should not require user accounts or personal/health data.
+
+## 4. Component responsibilities
+
+### 4.1 Source adapters — `src/openfoodcl_ai/ingestion/`
+
+One adapter per source is responsible for:
+
+- Fetching a bounded query or documented source file.
+- Respecting source identifiers, rate limits, and attribution requirements.
+- Saving source responses or files where retention is permitted.
+- Recording retrieval time, source/version, query scope, record count, and
+  checksum in a manifest.
+- Reporting network, authentication, rate-limit, and schema errors explicitly.
+
+The Open Food Facts adapter queries six configured product categories using
+`categories_tags_en`, one bounded page per category. The documented v2 search
+endpoint does not support full-text search; v2 is deprecated, and its use is a
+migration point until a supported v3 search route is available. The importer
+filters NOVA group 4 locally and spaces requests to respect search rate limits.
+USDA nutrition data follows. Flavor and recipe-pairing sources remain optional
+until usable coverage and terms are confirmed.
+
+### 4.2 Normalization and quality — `src/openfoodcl_ai/normalization/`
+
+This layer converts source-shaped records into consistent internal fields. It
+normalizes ingredient names and nutrient units, preserves original values,
+records entity-match status, and produces quality reports. Ambiguous matches
+remain reviewable; they are not silently promoted to confirmed matches.
+
+Additive tags are grouped into six coarse E-number ranges: colorants
+(E100-E199), preservatives (E200-E299), antioxidants/acidity regulators
+(E300-E399), emulsifiers/thickeners (E400-E499), flavor enhancers (E600-E699),
+and intense sweeteners (E950-E969). This is a role proxy only; it does not
+establish that an additive is synthetic, unsafe, or used for one exact function.
+
+### 4.3 Storage — `src/openfoodcl_ai/storage/`
+
+The initial bounded product dataset uses versioned JSON files for transparent
+inspection and simple local operation. Parquet and DuckDB remain options if
+later data volume or analytical needs justify them. Storage is divided into:
+
+- **Raw:** retained source snapshots, unchanged where permitted.
+- **Staged:** parsed source records after schema checks.
+- **Curated:** normalized app-ready records with provenance and quality flags.
+
+The app reads a selected curated version. Publishing a refresh should be
+atomic: build and validate a new version, then switch the active version only
+after required checks pass.
+
+### 4.4 Analytics — `src/openfoodcl_ai/analytics/`
+
+This layer computes descriptive summaries for the UI, such as product
+coverage, available nutrient distributions, and ingredient-pairing counts.
+Analytics should disclose coverage and avoid implying causal or clinical
+conclusions.
+
+### 4.5 Recommendation — `src/openfoodcl_ai/recommendation/`
+
+The intended role-based recommendation flow:
+
+1. Resolve a product and a supported additive role.
+2. Retrieve candidate ingredients from role-specific curated reference data.
+3. Filter candidates using available dietary exclusions and user constraints.
+4. Generate a candidate only if the role has sufficient data for a meaningful
+   and testable objective.
+5. Independently validate all hard constraints before returning a result.
+
+The first implementation may use deterministic ranking and constrained
+optimization. Word embeddings are optional; they should be introduced only if
+available data supports a useful, testable improvement. Insufficient evidence
+or infeasible constraints produce an explicit no-result state. Preservation
+role support must not give use levels or storage guidance, or claim microbial
+control or shelf-life performance.
+
+### 4.6 User interface — `app.py` and `src/openfoodcl_ai/ui/`
+
+Streamlit is the initial presentation layer. It should:
+
+- Read curated data and call recommendation functions.
+- Display the dataset version/freshness and source-backed evidence.
+- Distinguish estimates, missing data, and unavailable comparisons.
+- Explain failed loads, infeasible constraints, and no-match outcomes.
+- State that role classifications are coarse proxies and generated blends are
+  experimental, not validated for health, allergen safety, sensory equivalence,
+  preservation, or shelf life.
+
+The UI must not perform full source downloads or long-running ETL during page
+rendering.
+
+## 5. Data flow and publication
+
+```text
+Fetch → Record manifest → Stage → Validate → Normalize/match
+      → Quality report → Curate version → Validate result → Publish
+```
+
+Each run should have a unique run/version identifier. Validation should cover
+expected columns, field types, required identifiers, invalid ranges, duplicate
+records, and minimum usable coverage. A failed stage stops publication and
+leaves the active curated version unchanged.
+
+Curated records should retain, where available:
+
+- Internal ID and original source ID.
+- Source name, source record reference, source version/retrieval time.
+- Original and normalized names.
+- Nutrient values, canonical/source units, and serving basis.
+- Allergen/dietary metadata and provenance.
+- Additive tags, role proxy counts, and matched product categories.
+- Flavor/pairing data and provenance.
+- Entity match status/confidence and quality flags.
+
+Never use missing nutrition as zero. Comparisons are only valid when
+measurement units and serving bases are compatible.
+
+## 6. Runtime and deployment
+
+### MVP
+
+- One Python environment.
+- Streamlit UI process.
+- Versioned local JSON snapshots for the bounded product sample.
+- Manual data refresh initiated separately from the UI.
+- No GPU, backend API, Redis, cloud warehouse, or vector database required.
+
+### Possible future evolution
+
+If usage or data volume outgrows the local-first design, evaluate a separately
+deployed API, managed database/object storage, caching, and automated
+horizontal scaling. Make those changes in response to measured bottlenecks;
+they are not MVP requirements.
+
+## 7. Operational and security considerations
+
+- Keep credentials out of the repository; use environment configuration or a
+  secrets manager if a source requires a key.
+- Do not commit raw or derived data. Review source terms before storing or
+  redistributing any dataset.
+- Respect API request limits and identify the client where required.
+- Log run IDs, source, status, counts, and errors without logging secrets or
+  unnecessary user input.
+- Do not include personal or health data in the MVP.
+- Scheduled refreshes are a later operational step; they must alert on failure
+  and must not publish incomplete data.
+
+## 8. Key decisions and open questions
+
+| Topic                  | Current direction                         | To resolve                                                                       |
+| ---------------------- | ----------------------------------------- | -------------------------------------------------------------------------------- |
+| Application UI         | Streamlit                                 | Reassess only if measured UX or traffic needs demand it                          |
+| Local analytics        | Versioned JSON for the first sample       | Evaluate Parquet/DuckDB if data volume or query needs grow                       |
+| Initial dynamic source | Open Food Facts category search           | Verify category coverage and migrate from deprecated v2 search when supported    |
+| Nutrition reference    | USDA FoodData Central                     | Choose the relevant data subset and acquisition method                           |
+| Flavor/pairing data    | Optional                                  | Verify source coverage, license, attribution, and reuse rights                   |
+| Recommendation method  | Transparent ranking plus hard constraints | Establish test fixtures and minimum evidence thresholds                          |
+| Refresh orchestration  | Manual first                              | Add a scheduler only after refresh reliability is demonstrated                   |
+| Target definitions     | Six E-number role proxies                 | Build reviewed candidate evidence for each role; do not infer safety from a role |
+
+## 9. Related documents
+
+- [Product Requirements Document](PRD.md)
+- [Software Requirements Specification](SRS.md)
+- [Project setup and data workflow](README.md)
