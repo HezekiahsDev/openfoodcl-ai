@@ -6,7 +6,9 @@ from openfoodcl_ai.storage.products import CuratedDataError, load_latest_product
 st.set_page_config(page_title="OpenFoodCL AI", layout="wide")
 
 st.title("OpenFoodCL AI")
-st.caption("Explore additive patterns in processed foods across functional roles.")
+st.caption(
+    "Find natural, whole-food alternatives to the additives in processed foods."
+)
 
 st.info(
     "This MVP currently supports browsing imported products and coarse additive "

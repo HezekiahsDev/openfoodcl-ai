@@ -1,14 +1,33 @@
 # OpenFoodCL AI
 
-OpenFoodCL AI is a local-first data project for exploring additives in
-processed foods. It groups the additives on real product labels into six broad
-roles, such as colorants or emulsifiers, and is building toward suggesting
-whole-food ingredients that could play a similar role, backed by nutrition,
-flavor-chemistry and culinary data.
+OpenFoodCL AI helps replace synthetic and highly processed additives in food
+with natural, whole-food alternatives. Take a processed product, see which
+additives it relies on and what job each one does, then find whole ingredients
+that can do the same job: a vegetable or spice for color, a plant extract to
+slow oxidation, a fruit to sweeten. The project is local-first and backed by
+public nutrition, flavor-chemistry and culinary data.
 
-> **This is a research and ideation tool.** Role groupings are broad proxies,
-> and any future ingredient suggestion is a starting point for testing. Nothing
-> here is health, food-safety, shelf-life or commercial formulation advice.
+> **This is a research and ideation tool.** Every alternative is a starting
+> point for testing, not a guaranteed equivalent in taste, texture, shelf life
+> or safety. Nothing here is health, food-safety, shelf-life or commercial
+> formulation advice.
+
+## How it works
+
+1. **Find the additives.** Import real products from Open Food Facts and read
+   their additive tags (E-numbers).
+2. **Identify each additive's job.** Group additives into six roles: colorants,
+   preservatives, antioxidants/acidity regulators, emulsifiers/thickeners,
+   flavor enhancers and intense sweeteners.
+3. **Find natural alternatives for that job.** Draw on ingredient data:
+   nutrients (USDA FoodData Central), food compounds (FooDB), flavor molecules
+   (FlavorDB) and, later, how ingredients are combined in real recipes.
+4. **Suggest only what the evidence supports.** An alternative is suggested
+   only where a role has enough evidence, with its sources and limits shown.
+   Otherwise the app says there isn't enough evidence.
+
+Steps 1 and 2 work today, and the data for step 3 can be imported. Linking that
+data together and making suggestions (steps 3 and 4) are next.
 
 ## What works today
 

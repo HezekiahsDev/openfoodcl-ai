@@ -4,7 +4,7 @@
 
 **Product name:** OpenFoodCL AI
 
-The product helps users explore additive patterns in processed foods and research whole-food ingredient ideas associated with six broad functional roles: colorants, preservatives, antioxidants/acidity regulators, emulsifiers/thickeners, flavor enhancers, and intense sweeteners. It combines public food data with transparent classification, source provenance, and evidence-gated candidate generation in an interactive web app.
+The product helps users replace synthetic and highly processed additives in food with natural, whole-food alternatives. It identifies the additives in processed products, groups them into six broad functional roles (colorants, preservatives, antioxidants/acidity regulators, emulsifiers/thickeners, flavor enhancers, and intense sweeteners), and researches whole-food ingredients that can fill the same role. It combines public food data with transparent classification, source provenance, and evidence-gated candidate generation in an interactive web app.
 
 The product is a research and ideation aid, not a medical, nutrition, food-safety, or commercial formulation authority. A generated blend is a starting point for testing; it is not guaranteed to taste equivalent, be healthier, or perform as a preservative.
 
