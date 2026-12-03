@@ -184,6 +184,12 @@ Commit messages use `feat:`, `fix:` or `chore:` prefixes; see
   guidance. Anyone making food for sale must validate formulations
   independently.
 
+## License
+
+The code is released under the [MIT License](LICENSE). The license covers this
+repository's code and documentation only. Data you import stays under each
+source's own terms: see [Data sources](#data-sources).
+
 ## Documentation
 
 - [PRD.md](docs/PRD.md): product goals, users and MVP scope
