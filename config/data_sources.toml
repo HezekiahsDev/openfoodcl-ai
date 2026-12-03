@@ -19,3 +19,20 @@ product_categories = [
     "plant-based-foods-and-beverages",
 ]
 additive_role_method = "Coarse E-number range proxy; does not determine synthetic origin"
+
+[[sources]]
+id = "usda_food_data_central"
+name = "USDA FoodData Central"
+food_search_api_url = "https://api.nal.usda.gov/fdc/v1/foods/search"
+api_documentation_url = "https://fdc.nal.usda.gov/api-guide.html"
+api_specification_url = "https://fdc.nal.usda.gov/api-spec/fdc_api.html"
+api_key_environment_variable = "FDC_API_KEY"
+api_key_parameter = "api_key"
+license = "CC0 1.0 Universal"
+license_url = "https://creativecommons.org/publicdomain/zero/1.0/"
+attribution = "FoodData Central attribution is requested by USDA."
+review_status = "documentation_reviewed"
+intended_use = "Bounded ingredient nutrition reference searches"
+data_types = ["Foundation", "SR Legacy"]
+max_queries_per_run = 5
+max_page_size = 100

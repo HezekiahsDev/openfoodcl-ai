@@ -11,4 +11,4 @@ Use exactly one of these formats:
 Choose `feat` for new functionality, `fix` for bug fixes, and `chore` for
 documentation, tests, refactoring, configuration, tooling, or maintenance. Keep
 the description concise and imperative. Do not append trailers or additional
-paragraphs.
+paragraphs, and do not include or mention a `Co-authored-by` trailer.

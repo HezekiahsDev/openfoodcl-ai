@@ -13,9 +13,10 @@ for system components, boundaries, and data flow.
 ## Current status
 
 The Open Food Facts multi-category importer, product normalization, coarse
-E-number role classification, versioned local snapshots, and role-filtered
-product browser are implemented. USDA ingestion, cross-source matching,
-analytics, candidate generation, and automated refresh remain planned.
+E-number role classification, versioned local snapshots, role-filtered product
+browser, and bounded USDA FoodData Central search/staging are implemented.
+Cross-source matching, analytics, candidate generation, and automated refresh
+remain planned.
 
 ## MVP scope
 
@@ -61,7 +62,7 @@ does not automatically mean unrestricted.
 | Source | Intended use | Initial acquisition approach | Refresh profile |
 |---|---|---|---|
 | Open Food Facts | Inspect products, nutrition, ingredients, NOVA tags, and additive tags across food categories | One bounded category-filtered API request per configured category; keep source product IDs | Dynamic; refresh manually and respect the search rate limit |
-| USDA FoodData Central | Nutrition reference for candidate ingredients | Download relevant public data files or query the API for targeted records; keep food IDs and nutrient IDs | Reference data; refresh manually or periodically |
+| USDA FoodData Central | Nutrition reference for candidate ingredients | Bounded API searches limited to Foundation and SR Legacy records; keep FDC IDs and original nutrient fields | Reference data; refresh manually or periodically |
 | Flavor dataset (to be selected) | Ingredient-to-flavor descriptors, if coverage and terms are suitable | Use its documented download/API only after terms and schema are reviewed | Reference data; refresh when a new permitted release is available |
 | Recipe/pairing dataset (to be selected) | Ingredient co-occurrence for culinary plausibility | Add only after confirming access, license, attribution, and deployment compatibility | Usually a versioned snapshot |
 
@@ -164,6 +165,28 @@ curated snapshot under `data/curated/openfoodfacts/`. The
 `data/curated/openfoodfacts_latest.json` pointer is updated only after the
 snapshot and manifest are written. Search requests are rate-limited by Open
 Food Facts; avoid repeated or automated requests during development.
+
+### Import a bounded USDA FoodData Central sample
+
+The FDC API requires a data.gov API key on each request. Add
+`FDC_API_KEY=your_key_here` to the project-root `.env` file; the importer loads
+it automatically and never writes the key to manifests or staged files. Keep
+`.env` private and do not commit it. USDA publishes FDC data under CC0 and
+requests attribution. The importer searches only Foundation and SR Legacy
+records, supports at most five queries per run, and caps each query at 100
+results.
+
+```bash
+python -m openfoodcl_ai.ingestion.food_data_central \
+  --query chickpeas mushrooms --page-size 20
+```
+
+Raw API responses and manifests are saved under `data/raw/`; validated,
+source-shaped search records are saved under
+`data/staged/food_data_central/`. This source is not yet matched to Open Food
+Facts products or published as curated nutrition data. The FDC API allows
+1,000 requests per hour per IP for standard keys; the demo key has lower
+limits.
 
 ## Recommendation behavior
 

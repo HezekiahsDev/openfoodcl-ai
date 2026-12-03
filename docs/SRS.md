@@ -129,6 +129,11 @@ Static scientific/reference data may be refreshed manually or periodically. Dyna
 - **FR-043:** Products returned by multiple category queries shall be deduplicated by source product identifier while retaining all matched query categories.
 - **FR-044:** The importer shall use documented category filters, request only required fields, cap page size, and respect source API rate limits.
 
+### 4.8 USDA FoodData Central ingestion
+
+- **FR-045:** The USDA FoodData Central importer shall read its API key from the `FDC_API_KEY` environment variable and shall not persist the key in manifests or staged data.
+- **FR-046:** The USDA FoodData Central importer shall make bounded searches of Foundation and SR Legacy records, preserve FDC identifiers and source nutrient fields, and stage results without silently matching them to Open Food Facts products.
+
 ## 5. External interface requirements
 
 ### 5.1 User interface

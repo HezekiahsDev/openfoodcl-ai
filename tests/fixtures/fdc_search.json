@@ -1,0 +1,27 @@
+{
+  "foodSearchCriteria": {
+    "query": "chickpeas",
+    "dataType": ["Foundation", "SR Legacy"],
+    "pageSize": 5,
+    "pageNumber": 1
+  },
+  "totalHits": 1,
+  "currentPage": 1,
+  "totalPages": 1,
+  "foods": [
+    {
+      "fdcId": 999999999,
+      "dataType": "Foundation",
+      "description": "Synthetic chickpea nutrition test record",
+      "publicationDate": "01/01/2025",
+      "foodNutrients": [
+        {
+          "number": 203,
+          "name": "Protein",
+          "amount": 1.23,
+          "unitName": "g"
+        }
+      ]
+    }
+  ]
+}

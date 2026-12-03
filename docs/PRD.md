@@ -122,7 +122,7 @@ If data is insufficient, constraints are infeasible, or no suitable candidates e
 
 ## 11. Release outline
 
-1. **Foundation:** source/license register, schemas, multi-category ingestion, quality checks, and additive-role classification.
+1. **Foundation:** source/license register, schemas, multi-category Open Food Facts ingestion, bounded USDA FoodData Central nutrition searches, quality checks, and additive-role classification.
 2. **Analysis:** descriptive audits by product category and additive role.
 3. **Evidence catalogue:** curated role-specific candidate ingredients with provenance and limitations.
 4. **Recommendation prototype:** candidate retrieval, safe role-specific constraints, and offline fixtures.

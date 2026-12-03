@@ -12,6 +12,7 @@ dependencies = [
     "duckdb",
     "plotly",
     "polars",
+    "python-dotenv",
     "scipy",
     "streamlit",
 ]

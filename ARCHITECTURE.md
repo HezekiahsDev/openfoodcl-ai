@@ -8,9 +8,9 @@ whole-food alternatives across six additive-role groups.
 
 The repository includes an Open Food Facts category importer, normalization,
 coarse E-number role classification, versioned local JSON snapshots,
-curated-data loading, and a role-filtered Streamlit product-browsing view.
-USDA ingestion, cross-source analysis, role-specific candidate generation,
-and scheduled refresh remain planned.
+curated-data loading, a role-filtered Streamlit product-browsing view, and
+bounded USDA FoodData Central search/staging. Cross-source analysis,
+role-specific candidate generation, and scheduled refresh remain planned.
 
 ## 2. Architectural principles
 
@@ -75,8 +75,12 @@ The Open Food Facts adapter queries six configured product categories using
 endpoint does not support full-text search; v2 is deprecated, and its use is a
 migration point until a supported v3 search route is available. The importer
 filters NOVA group 4 locally and spaces requests to respect search rate limits.
-USDA nutrition data follows. Flavor and recipe-pairing sources remain optional
-until usable coverage and terms are confirmed.
+The USDA FoodData Central adapter requires `FDC_API_KEY`, searches Foundation
+and SR Legacy records in bounded queries, and writes raw responses plus
+validated source-shaped records to staging. It does not yet match records to
+Open Food Facts products or publish curated nutrition data. Flavor and
+recipe-pairing sources remain optional until usable coverage and terms are
+confirmed.
 
 ### 4.2 Normalization and quality — `src/openfoodcl_ai/normalization/`
 
@@ -208,7 +212,7 @@ they are not MVP requirements.
 | Application UI         | Streamlit                                 | Reassess only if measured UX or traffic needs demand it                          |
 | Local analytics        | Versioned JSON for the first sample       | Evaluate Parquet/DuckDB if data volume or query needs grow                       |
 | Initial dynamic source | Open Food Facts category search           | Verify category coverage and migrate from deprecated v2 search when supported    |
-| Nutrition reference    | USDA FoodData Central                     | Choose the relevant data subset and acquisition method                           |
+| Nutrition reference    | USDA FoodData Central                     | Add FDC ID matching and curated nutrient normalization after review              |
 | Flavor/pairing data    | Optional                                  | Verify source coverage, license, attribution, and reuse rights                   |
 | Recommendation method  | Transparent ranking plus hard constraints | Establish test fixtures and minimum evidence thresholds                          |
 | Refresh orchestration  | Manual first                              | Add a scheduler only after refresh reliability is demonstrated                   |
