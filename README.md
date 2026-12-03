@@ -365,7 +365,8 @@ design decisions.
 ├── docs/
 │   ├── PRD.md                # Product goals and MVP scope
 │   ├── SRS.md                # Requirements and acceptance criteria
-│   └── DATA_SOURCES.md       # Per-source import details
+│   ├── DATA_SOURCES.md       # Per-source import details
+│   └── DEPLOYMENT.md         # Hosting on a VPS
 ├── ARCHITECTURE.md           # Components and data flow
 ├── src/openfoodcl_ai/
 │   ├── ingestion/            # One importer per source
@@ -447,3 +448,5 @@ source's own terms: see [Data sources](#data-sources).
 - [SRS.md](docs/SRS.md): functional and quality requirements
 - [ARCHITECTURE.md](ARCHITECTURE.md): components, data flow and decisions
 - [DATA_SOURCES.md](docs/DATA_SOURCES.md): import details for each source
+- [DEPLOYMENT.md](docs/DEPLOYMENT.md): hosting on a VPS and what each source's
+  license allows

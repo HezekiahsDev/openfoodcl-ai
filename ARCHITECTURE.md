@@ -205,6 +205,11 @@ measurement units and serving bases are compatible.
 - Manual data refresh initiated separately from the UI.
 - No GPU, backend API, Redis, cloud warehouse, or vector database required.
 
+A single VPS can host the MVP: Streamlit as a system service behind an HTTPS
+reverse proxy, reading curated snapshots from local disk. See
+[DEPLOYMENT.md](docs/DEPLOYMENT.md), which also covers what each source's
+license allows on a hosted site.
+
 ### Possible future evolution
 
 If usage or data volume outgrows the local-first design, evaluate a separately
@@ -244,3 +249,4 @@ they are not MVP requirements.
 - [Software Requirements Specification](docs/SRS.md)
 - [Project setup and data workflow](README.md)
 - [Data source import details](docs/DATA_SOURCES.md)
+- [Deploying to a VPS](docs/DEPLOYMENT.md)
