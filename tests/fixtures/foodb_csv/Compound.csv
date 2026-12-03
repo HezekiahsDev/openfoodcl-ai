@@ -1,0 +1,5 @@
+id,public_id,name,description,moldb_inchikey
+901,FDB900001,Synthetic pigment,"Synthetic fixture compound.
+Description spans two lines, with a comma.",AAAAAAAAAAAAAA-BBBBBBBBBB-N
+902,FDB900002,Synthetic acid,Synthetic fixture compound.,CCCCCCCCCCCCCC-DDDDDDDDDD-N
+903,FDB900003,Unrequested compound,Must not be staged.,EEEEEEEEEEEEEE-FFFFFFFFFF-N

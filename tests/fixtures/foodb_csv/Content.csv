@@ -1,0 +1,7 @@
+id,source_id,source_type,food_id,orig_food_common_name,orig_content,orig_min,orig_max,orig_unit,orig_source_name,citation_type,preparation_type
+1,901,Compound,7001,Synthetic berry,12.5,10.0,15.0,mg/100g,Synthetic pigment,EXPERIMENTAL,raw
+2,901,Compound,7001,Synthetic berry,13.0,,,mg/100 g,Synthetic pigment,EXPERIMENTAL,raw
+3,901,Compound,7002,Synthetic leaf,,,,,Synthetic pigment,PREDICTED,
+4,902,Compound,7002,Synthetic leaf,0.0,,,mg/kg,Synthetic acid,EXPERIMENTAL,cooked
+5,901,Nutrient,7001,Synthetic berry,99,,,g/100g,Not a compound row,EXPERIMENTAL,raw
+6,903,Compound,7003,Synthetic root,5,,,mg/100g,Unrequested compound,EXPERIMENTAL,raw

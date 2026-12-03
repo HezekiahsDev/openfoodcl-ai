@@ -139,6 +139,7 @@ Static scientific/reference data may be refreshed manually or periodically. Dyna
 - **FR-047:** The FooDB importer shall read its API key from the `FOODB_API_KEY` environment variable and shall not persist the key in manifests or staged data.
 - **FR-048:** The initial FooDB importer shall limit each run to five food-name queries, retrieve only the first page, validate food identifiers and names, and preserve source-shaped Food-table records.
 - **FR-049:** The system shall not publish or redistribute FooDB data until the source's data license and retention terms have been verified.
+- **FR-055:** The FooDB CSV importer shall read a locally extracted FooDB CSV release without network requests, stage only user-selected compounds (at most 200 per run), their compound-type Content rows, and the foods those rows reference, keep every value as original text with blank cells as null, fail on missing files or required columns, and record input checksums and a quality summary (missing compounds, blank amounts and units, duplicate food-compound pairs, unit and citation-type counts) in its manifest.
 
 ### 4.10 FlavorDB ingestion
 

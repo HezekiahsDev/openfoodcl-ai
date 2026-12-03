@@ -53,7 +53,10 @@ max_food_names_per_run = 5
 pages_imported_per_food = 1
 review_status = "api_docs_user_provided;license_and_downloads_unverified"
 intended_use = "Candidate food-constituent reference source"
-ingestion_status = "Food-table adapter implemented; live retrieval blocked pending license review"
+ingestion_status = "Food-table API and local CSV-release importers implemented; live retrieval blocked pending license review"
+bulk_csv_release = "foodb_2020_4_7_csv.tar.gz (about 950 MB, dated 2020-04-07, labelled 1.0 pre-release; not yet downloaded or checked locally)"
+bulk_csv_tables_used = ["Compound.csv", "Content.csv", "Food.csv"]
+reported_license = "Reported free for non-commercial use with attribution (re3data and KG-Registry list CC BY-NC 4.0); commercial use or redistribution needs the authors' permission; unverified against https://foodb.ca/about"
 
 [[sources]]
 id = "flavordb"

@@ -201,6 +201,29 @@ validated source-shaped records are written to `data/raw/` and
 python -m openfoodcl_ai.ingestion.foodb --food-name chickpeas mushrooms
 ```
 
+To stage compound-content data from the FooDB bulk CSV release
+(`foodb_2020_4_7_csv.tar.gz`, about 950 MB, from the
+[downloads page](https://foodb.ca/downloads)), extract the archive and point the
+offline CSV importer at the extracted folder. Select compounds by FooDB public
+ID, directly or from a text file with one ID per line:
+
+```bash
+python -m openfoodcl_ai.ingestion.foodb_csv \
+  --csv-dir /path/to/foodb_2020_04_07_csv \
+  --compound-id FDB000004 --compound-list /path/to/compounds.txt
+```
+
+It makes no network requests and does not copy the CSV files; the manifest
+records their checksums instead. It stages the selected compounds, their
+compound-type `Content.csv` rows and the referenced foods under
+`data/staged/foodb_csv/`, keeping every value as original text and blank amounts
+as null. The manifest includes a quality summary: missing compound IDs, blank
+amounts and units, duplicate food-compound pairs, and unit and citation-type
+counts. The required columns come from public code that reads the 2020 release
+and have not yet been checked against a local copy; an unexpected schema stops
+the run. FooDB is reported as free for non-commercial use with attribution, but
+commercial use or redistribution needs the authors' permission.
+
 **Do not run this against the live service until FooDB's data license and
 retention terms have been verified.** The Compound and Content tables are not
 implemented because their endpoint routes have not been confirmed. FooDB's
