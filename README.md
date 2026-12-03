@@ -7,6 +7,12 @@ that can do the same job: a vegetable or spice for color, a plant extract to
 slow oxidation, a fruit to sweeten. The project is local-first and backed by
 public nutrition, flavor-chemistry and culinary data.
 
+It supports four of the UN's
+[Sustainable Development Goals](#sustainable-development-goals) through open
+information and education: SDG 3 (Good Health and Well-being), SDG 4 (Quality
+Education), SDG 9 (Industry, Innovation and Infrastructure) and SDG 12
+(Responsible Consumption and Production).
+
 > **This is a research and ideation tool.** Every alternative is a starting
 > point for testing, not a guaranteed equivalent in taste, texture, shelf life
 > or safety. Nothing here is health, food-safety, shelf-life or commercial
@@ -15,6 +21,7 @@ public nutrition, flavor-chemistry and culinary data.
 ## Contents
 
 - [How it works](#how-it-works)
+- [Sustainable Development Goals](#sustainable-development-goals)
 - [Who it's for](#who-its-for)
 - [The six additive roles](#the-six-additive-roles)
   - [Colorants (E100–E199)](#colorants-e100e199)
@@ -26,7 +33,6 @@ public nutrition, flavor-chemistry and culinary data.
   - [Additives outside the six roles](#additives-outside-the-six-roles)
   - [Why an E-number is only a proxy](#why-an-e-number-is-only-a-proxy)
 - [Example](#example)
-- [Sustainable Development Goals](#sustainable-development-goals)
 - [What works today](#what-works-today)
 - [Quick start](#quick-start)
 - [Data sources](#data-sources)
@@ -55,6 +61,24 @@ public nutrition, flavor-chemistry and culinary data.
 
 Steps 1 and 2 work today, and the data for step 3 can be imported. Linking that
 data together and making suggestions (steps 3 and 4) are next.
+
+## Sustainable Development Goals
+
+The project relates to several of the United Nations'
+[Sustainable Development Goals](https://sdgs.un.org/goals). It supports these
+goals in a small way through information and education; it does not claim to
+measure progress toward them.
+
+| Goal | How the project contributes | What it doesn't claim |
+|---|---|---|
+| **SDG 3: Good Health and Well-being** | Makes what is in processed food visible and comparable, so people can make informed choices | That any food or alternative is healthier or prevents disease |
+| **SDG 4: Quality Education** (target 4.4, skills) | An open, documented, end-to-end data project for learners and educators | Formal curriculum or certification |
+| **SDG 9: Industry, Innovation and Infrastructure** (target 9.5, research and innovation) | Open tools that help small producers explore reformulation ideas early | Validated commercial formulations |
+| **SDG 12: Responsible Consumption and Production** (target 12.8, information and awareness) | Clear, sourced information on additives and whole-food alternatives | That natural ingredients are always more sustainable |
+
+Whole-food alternatives aren't automatically more sustainable: some need more
+land, water or transport than the additive they replace. The project compares
+measured properties and shows its sources instead of making blanket claims.
 
 ## Who it's for
 
@@ -213,24 +237,6 @@ and E955 (sucralose). The project would show:
 
 Steps 1 and 2 (the first two columns) work today. Suggestions are planned,
 and they will only appear where the evidence supports them.
-
-## Sustainable Development Goals
-
-The project relates to several of the United Nations'
-[Sustainable Development Goals](https://sdgs.un.org/goals). It supports these
-goals in a small way through information and education; it does not claim to
-measure progress toward them.
-
-| Goal | How the project contributes | What it doesn't claim |
-|---|---|---|
-| **SDG 3: Good Health and Well-being** | Makes what is in processed food visible and comparable, so people can make informed choices | That any food or alternative is healthier or prevents disease |
-| **SDG 4: Quality Education** (target 4.4, skills) | An open, documented, end-to-end data project for learners and educators | Formal curriculum or certification |
-| **SDG 9: Industry, Innovation and Infrastructure** (target 9.5, research and innovation) | Open tools that help small producers explore reformulation ideas early | Validated commercial formulations |
-| **SDG 12: Responsible Consumption and Production** (target 12.8, information and awareness) | Clear, sourced information on additives and whole-food alternatives | That natural ingredients are always more sustainable |
-
-Whole-food alternatives aren't automatically more sustainable: some need more
-land, water or transport than the additive they replace. The project compares
-measured properties and shows its sources instead of making blanket claims.
 
 ## What works today
 
