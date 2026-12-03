@@ -78,9 +78,18 @@ filters NOVA group 4 locally and spaces requests to respect search rate limits.
 The USDA FoodData Central adapter requires `FDC_API_KEY`, searches Foundation
 and SR Legacy records in bounded queries, and writes raw responses plus
 validated source-shaped records to staging. It does not yet match records to
-Open Food Facts products or publish curated nutrition data. Flavor and
-recipe-pairing sources remain optional until usable coverage and terms are
-confirmed.
+Open Food Facts products or publish curated nutrition data. FlavorDB's official
+FAQ describes per-entity and molecule JSON downloads under CC BY-NC-SA 3.0;
+consider it only for non-commercial use with attribution and share-alike
+obligations. No bulk API has been confirmed. The supplied FooDB API documentation describes
+Food, Compound, and Content queries requiring an API key and identifies a Food
+report endpoint. An unauthenticated request to that endpoint returned HTTP 403;
+the official documentation and downloads pages are also inaccessible here.
+the Food-table adapter stages bounded, source-shaped records but has not been
+run against the live service. FooDB's credential scope, download contents, and
+data license remain unverified, so live retrieval is blocked pending license
+review. Compound and Content table routes are not implemented. Neither FooDB
+nor FlavorDB has a live-data importer.
 
 ### 4.2 Normalization and quality — `src/openfoodcl_ai/normalization/`
 

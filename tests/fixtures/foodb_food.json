@@ -1,0 +1,18 @@
+{
+  "status": 200,
+  "value": [
+    {
+      "food_id": 900001,
+      "public_id": "FOOD900001",
+      "food_name": "Synthetic test herb",
+      "food_name_scientific": "Testus synthetica",
+      "food_description": "Synthetic FooDB importer fixture.",
+      "food_group": "Herbs and Spices",
+      "food_sub_group": "Herbs",
+      "updated_at": "2025-01-01T00:00:00.000Z"
+    }
+  ],
+  "count": 1,
+  "api_version": "v1",
+  "licence": "DEMO"
+}

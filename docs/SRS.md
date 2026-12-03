@@ -134,6 +134,12 @@ Static scientific/reference data may be refreshed manually or periodically. Dyna
 - **FR-045:** The USDA FoodData Central importer shall read its API key from the `FDC_API_KEY` environment variable and shall not persist the key in manifests or staged data.
 - **FR-046:** The USDA FoodData Central importer shall make bounded searches of Foundation and SR Legacy records, preserve FDC identifiers and source nutrient fields, and stage results without silently matching them to Open Food Facts products.
 
+### 4.9 FooDB ingestion
+
+- **FR-047:** The FooDB importer shall read its API key from the `FOODB_API_KEY` environment variable and shall not persist the key in manifests or staged data.
+- **FR-048:** The initial FooDB importer shall limit each run to five food-name queries, retrieve only the first page, validate food identifiers and names, and preserve source-shaped Food-table records.
+- **FR-049:** The system shall not publish or redistribute FooDB data until the source's data license and retention terms have been verified.
+
 ## 5. External interface requirements
 
 ### 5.1 User interface

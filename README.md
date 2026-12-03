@@ -63,7 +63,8 @@ does not automatically mean unrestricted.
 |---|---|---|---|
 | Open Food Facts | Inspect products, nutrition, ingredients, NOVA tags, and additive tags across food categories | One bounded category-filtered API request per configured category; keep source product IDs | Dynamic; refresh manually and respect the search rate limit |
 | USDA FoodData Central | Nutrition reference for candidate ingredients | Bounded API searches limited to Foundation and SR Legacy records; keep FDC IDs and original nutrient fields | Reference data; refresh manually or periodically |
-| Flavor dataset (to be selected) | Ingredient-to-flavor descriptors, if coverage and terms are suitable | Use its documented download/API only after terms and schema are reviewed | Reference data; refresh when a new permitted release is available |
+| FooDB | Food constituents and food-compound relationships | Food-table importer uses the supplied Food report route; API key required; license and download contents remain unverified | Food-table staging only |
+| FlavorDB | Ingredient-to-flavor-molecule associations and pairing evidence | Official FAQ describes per-record JSON downloads under CC BY-NC-SA 3.0; non-commercial use only, bulk access not verified | Manual reference candidate |
 | Recipe/pairing dataset (to be selected) | Ingredient co-occurrence for culinary plausibility | Add only after confirming access, license, attribution, and deployment compatibility | Usually a versioned snapshot |
 
 The initial importer queries seasonings, sauces, beverages, snacks, desserts,
@@ -187,6 +188,23 @@ source-shaped search records are saved under
 Facts products or published as curated nutrition data. The FDC API allows
 1,000 requests per hour per IP for standard keys; the demo key has lower
 limits.
+
+### Stage FooDB food records (license review pending)
+
+The initial adapter uses the supplied Food report endpoint and JSON request
+shape. Set `FOODB_API_KEY` in the project-root `.env` file. It accepts up to
+five food-name queries per run and imports only page 1. Raw responses and
+validated source-shaped records are written to `data/raw/` and
+`data/staged/foodb/`; the API key is not stored.
+
+```bash
+python -m openfoodcl_ai.ingestion.foodb --food-name chickpeas mushrooms
+```
+
+**Do not run this against the live service until FooDB's data license and
+retention terms have been verified.** The Compound and Content tables are not
+implemented because their endpoint routes have not been confirmed. FooDB's
+download page is also still inaccessible from this environment.
 
 ## Recommendation behavior
 

@@ -1,0 +1,247 @@
+"""Fetch and stage bounded FooDB food records."""
+
+import argparse
+import hashlib
+import json
+import os
+from collections.abc import Iterable
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+from dotenv import load_dotenv
+
+API_URL = "https://foodb.ca/api/v1/foodreport/food"
+MAX_FOOD_NAMES_PER_RUN = 5
+USER_AGENT = "OpenFoodCL-AI/0.1.0"
+
+
+class FooDBError(RuntimeError):
+    """Raised when a FooDB request or response is unusable."""
+
+
+def fetch_food_results(
+    food_name: str,
+    api_key: str,
+    page: int = 1,
+    timeout_seconds: float = 20,
+) -> dict[str, Any]:
+    """Fetch one FooDB food page using the API's documented JSON request body."""
+    normalized_name = _validate_food_name(food_name)
+    if not isinstance(api_key, str) or not api_key.strip():
+        raise ValueError("A FooDB API key is required.")
+    if not isinstance(page, int) or isinstance(page, bool) or page < 1:
+        raise ValueError("Page must be a positive integer.")
+
+    request_body = json.dumps(
+        {
+            "food_name": normalized_name,
+            "api_key": api_key.strip(),
+            "page": page,
+        }
+    ).encode("utf-8")
+    request = Request(
+        API_URL,
+        data=request_body,
+        headers={
+            "User-Agent": USER_AGENT,
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+        },
+        method="GET",
+    )
+
+    try:
+        with urlopen(request, timeout=timeout_seconds) as response:
+            payload = json.loads(response.read())
+    except HTTPError as error:
+        raise FooDBError(f"FooDB returned HTTP {error.code}.") from error
+    except (URLError, TimeoutError) as error:
+        reason = error.reason if isinstance(error, URLError) else error
+        raise FooDBError(f"Could not reach FooDB: {reason}") from error
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        raise FooDBError("FooDB returned invalid JSON.") from error
+
+    _extract_foods(payload)
+    return payload
+
+
+def run_ingestion(
+    food_names: Iterable[str],
+    api_key: str,
+    raw_root: Path = Path("data/raw"),
+    staged_root: Path = Path("data/staged"),
+) -> dict[str, Any]:
+    """Save raw FooDB responses and validated source-shaped food records."""
+    selected_names = _validate_food_names(food_names)
+    if not isinstance(api_key, str) or not api_key.strip():
+        raise ValueError("A FooDB API key is required.")
+
+    fetched_at = datetime.now(timezone.utc)
+    run_id = fetched_at.strftime("%Y%m%dT%H%M%S%fZ")
+    raw_root.mkdir(parents=True, exist_ok=True)
+    staged_run_root = staged_root / "foodb" / run_id
+    staged_run_root.mkdir(parents=True, exist_ok=False)
+    manifest_path = raw_root / f"foodb_{run_id}.manifest.json"
+    manifest: dict[str, Any] = {
+        "source": "FooDB",
+        "source_registry_id": "foodb",
+        "schema_version": 1,
+        "api_url": API_URL,
+        "food_names": list(selected_names),
+        "requested_pages": [1],
+        "fetched_at": fetched_at.isoformat(),
+        "run_id": run_id,
+        "fetch_status": "in_progress",
+        "validation_status": "pending",
+        "record_count": 0,
+        "raw_files": [],
+        "staged_files": [],
+    }
+    _write_json_atomically(manifest_path, manifest)
+
+    total_records = 0
+    for query_index, food_name in enumerate(selected_names, start=1):
+        try:
+            payload = fetch_food_results(food_name, api_key, page=1)
+            foods = _extract_foods(payload)
+        except (FooDBError, TypeError, ValueError) as error:
+            _write_json_atomically(
+                manifest_path,
+                {
+                    **manifest,
+                    "fetch_status": "failed",
+                    "failed_food_name": food_name,
+                    "error": str(error),
+                },
+            )
+            raise
+
+        raw_path = raw_root / f"foodb_{run_id}_{query_index:02d}.json"
+        staged_path = staged_run_root / f"food_{query_index:02d}.json"
+        _write_json_atomically(raw_path, payload)
+        _write_json_atomically(
+            staged_path,
+            {
+                "source": "FooDB",
+                "food_name_query": food_name,
+                "foods": foods,
+            },
+        )
+        total_records += len(foods)
+        manifest["raw_files"].append(
+            {"path": raw_path.name, "sha256": _sha256_file(raw_path)}
+        )
+        manifest["staged_files"].append(
+            {
+                "path": str(staged_path.relative_to(staged_root)),
+                "sha256": _sha256_file(staged_path),
+                "record_count": len(foods),
+            }
+        )
+        manifest["record_count"] = total_records
+        _write_json_atomically(manifest_path, manifest)
+
+    manifest["fetch_status"] = "passed"
+    manifest["validation_status"] = "passed"
+    _write_json_atomically(manifest_path, manifest)
+    _write_json_atomically(staged_run_root / "manifest.json", manifest)
+    return manifest
+
+
+def _validate_food_names(food_names: Iterable[str]) -> tuple[str, ...]:
+    if isinstance(food_names, str):
+        raise TypeError("Food names must be a sequence, not a string.")
+    selected: list[str] = []
+    seen: set[str] = set()
+    for food_name in food_names:
+        normalized = _validate_food_name(food_name)
+        if normalized.casefold() not in seen:
+            selected.append(normalized)
+            seen.add(normalized.casefold())
+    if not selected:
+        raise ValueError("Provide at least one FooDB food name.")
+    if len(selected) > MAX_FOOD_NAMES_PER_RUN:
+        raise ValueError(
+            f"A run can contain at most {MAX_FOOD_NAMES_PER_RUN} food names."
+        )
+    return tuple(selected)
+
+
+def _validate_food_name(food_name: str) -> str:
+    if not isinstance(food_name, str):
+        raise TypeError("FooDB food names must be strings.")
+    normalized = food_name.strip()
+    if not normalized:
+        raise ValueError("FooDB food names cannot be empty.")
+    if len(normalized) > 200:
+        raise ValueError("FooDB food names cannot exceed 200 characters.")
+    return normalized
+
+
+def _extract_foods(payload: Any) -> list[dict[str, Any]]:
+    if not isinstance(payload, dict) or not isinstance(payload.get("value"), list):
+        raise FooDBError("FooDB response did not contain a value list.")
+    if payload.get("status") != 200:
+        raise FooDBError("FooDB reported an unsuccessful response status.")
+
+    foods: list[dict[str, Any]] = []
+    for food in payload["value"]:
+        if (
+            not isinstance(food, dict)
+            or not isinstance(food.get("food_id"), int)
+            or isinstance(food.get("food_id"), bool)
+            or food["food_id"] < 1
+            or not isinstance(food.get("public_id"), str)
+            or not food["public_id"].strip()
+            or not isinstance(food.get("food_name"), str)
+            or not food["food_name"].strip()
+        ):
+            raise FooDBError(
+                "FooDB returned a food without a valid ID and name."
+            )
+        foods.append(food)
+    return foods
+
+
+def _write_json_atomically(
+    path: Path,
+    payload: dict[str, Any] | list[Any],
+) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = path.with_suffix(f"{path.suffix}.tmp")
+    with temporary_path.open("w", encoding="utf-8") as file:
+        json.dump(payload, file, ensure_ascii=False, indent=2)
+        file.write("\n")
+    temporary_path.replace(path)
+
+
+def _sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--food-name",
+        nargs="+",
+        required=True,
+        help=f"FooDB food name(s), up to {MAX_FOOD_NAMES_PER_RUN} per run",
+    )
+    args = parser.parse_args()
+    load_dotenv()
+    api_key = os.environ.get("FOODB_API_KEY")
+    if not api_key:
+        parser.error("Set the FOODB_API_KEY environment variable before importing.")
+
+    manifest = run_ingestion(args.food_name, api_key)
+    print(
+        f"Staged {manifest['record_count']} FooDB food records from "
+        f"{len(manifest['food_names'])} search query(s) as run {manifest['run_id']}."
+    )
+
+
+if __name__ == "__main__":
+    main()

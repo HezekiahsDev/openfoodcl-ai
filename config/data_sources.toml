@@ -36,3 +36,34 @@ intended_use = "Bounded ingredient nutrition reference searches"
 data_types = ["Foundation", "SR Legacy"]
 max_queries_per_run = 5
 max_page_size = 100
+
+[[sources]]
+id = "foodb"
+name = "FooDB"
+homepage_url = "https://foodb.ca/"
+api_documentation_url = "https://foodb.ca/api_doc"
+downloads_page_url = "https://foodb.ca/downloads"
+food_report_endpoint = "https://foodb.ca/api/v1/foodreport/food"
+api_tables = ["Food", "Compound", "Content"]
+api_key_required = true
+api_key_environment_variable = "FOODB_API_KEY"
+request_method = "GET"
+request_body_format = "JSON"
+max_food_names_per_run = 5
+pages_imported_per_food = 1
+review_status = "api_docs_user_provided;license_and_downloads_unverified"
+intended_use = "Candidate food-constituent reference source"
+ingestion_status = "Food-table adapter implemented; live retrieval blocked pending license review"
+
+[[sources]]
+id = "flavordb"
+name = "FlavorDB"
+homepage_url = "https://cosylab.iiitd.edu.in/flavordb/"
+faq_url = "https://cosylab.iiitd.edu.in/flavordb/faq"
+license = "CC BY-NC-SA 3.0 Unported"
+license_url = "https://creativecommons.org/licenses/by-nc-sa/3.0/"
+attribution = "Attribute FlavorDB and share adaptations under the same license."
+access_method = "Per-entity and molecule JSON downloads; bulk API not verified"
+review_status = "noncommercial_only_bulk_access_unverified"
+intended_use = "Non-commercial local flavor-molecule and ingredient reference"
+ingestion_status = "Candidate only; confirm supported bulk access before automation"
