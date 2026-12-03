@@ -12,7 +12,9 @@ FUNCTIONAL_ROLE_LABELS = {
     "intense_sweeteners": "Intense sweeteners (E950-E969)",
 }
 
-_E_NUMBER_PATTERN = re.compile(r"(?:^|[^a-z0-9])e(\d{3})[a-z]?(?:$|[^a-z0-9])")
+# Open Food Facts tags can carry letter and roman-numeral suffixes, e.g. e341iii
+# or e160aiv. Four-digit codes (e1422) stay unmatched: outside the role ranges.
+_E_NUMBER_PATTERN = re.compile(r"(?:^|[^a-z0-9])e(\d{3})[a-z]{0,4}(?:$|[^a-z0-9])")
 
 
 def classify_additive_tags(tags: Iterable[str]) -> dict[str, int]:

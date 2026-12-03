@@ -8,7 +8,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from dotenv import load_dotenv
@@ -49,11 +48,12 @@ def fetch_search_results(
             "pageSize": page_size,
         }
     ).encode("utf-8")
-    request_url = f"{API_URL}?{urlencode({'api_key': api_key.strip()})}"
+    # The documented X-Api-Key header keeps the key out of URLs, proxy logs and tracebacks.
     request = Request(
-        request_url,
+        API_URL,
         data=request_body,
         headers={
+            "X-Api-Key": api_key.strip(),
             "User-Agent": USER_AGENT,
             "Accept": "application/json",
             "Content-Type": "application/json",
@@ -156,6 +156,7 @@ def run_ingestion(
             },
         )
         total_records += len(foods)
+        total_hits = _total_hits(payload)
         manifest["raw_files"].append(
             {"path": raw_path.name, "sha256": sha256_file(raw_path)}
         )
@@ -164,6 +165,10 @@ def run_ingestion(
                 "path": str(staged_path.relative_to(staged_root)),
                 "sha256": sha256_file(staged_path),
                 "record_count": len(foods),
+                "total_hits": total_hits,
+                "results_truncated": (
+                    None if total_hits is None else total_hits > len(foods)
+                ),
             }
         )
         manifest["record_count"] = total_records
@@ -202,6 +207,17 @@ def _validate_query(query: str) -> str:
     if len(normalized) > 200:
         raise ValueError("Search queries cannot exceed 200 characters.")
     return normalized
+
+
+def _total_hits(payload: Any) -> int | None:
+    """Return the source's reported match count, or None when it is not reported."""
+    results = payload if isinstance(payload, list) else [payload]
+    hits = [result.get("totalHits") for result in results if isinstance(result, dict)]
+    if not hits or any(
+        not isinstance(hit, int) or isinstance(hit, bool) or hit < 0 for hit in hits
+    ):
+        return None
+    return sum(hits)
 
 
 def _extract_foods(payload: Any) -> list[dict[str, Any]]:

@@ -140,6 +140,7 @@ def run_ingestion(
                 "path": str(staged_path.relative_to(staged_root)),
                 "sha256": sha256_file(staged_path),
                 "record_count": len(foods),
+                **_page_coverage(payload, foods),
             }
         )
         manifest["record_count"] = total_records
@@ -150,6 +151,14 @@ def run_ingestion(
     write_json_atomically(manifest_path, manifest)
     write_json_atomically(staged_run_root / "manifest.json", manifest)
     return manifest
+
+
+def _page_coverage(payload: dict[str, Any], foods: list[dict[str, Any]]) -> dict[str, Any]:
+    """Report the response's total match count and whether page 1 left results out."""
+    count = payload.get("count")
+    if not isinstance(count, int) or isinstance(count, bool) or count < 0:
+        return {"source_count": None, "results_truncated": None}
+    return {"source_count": count, "results_truncated": count > len(foods)}
 
 
 def _validate_food_names(food_names: Iterable[str]) -> tuple[str, ...]:

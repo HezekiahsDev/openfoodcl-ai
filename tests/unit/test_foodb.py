@@ -83,6 +83,8 @@ class FooDBPipelineTests(unittest.TestCase):
 
             self.assertEqual(manifest["record_count"], 1)
             self.assertEqual(manifest["validation_status"], "passed")
+            self.assertEqual(manifest["staged_files"][0]["source_count"], 1)
+            self.assertFalse(manifest["staged_files"][0]["results_truncated"])
             self.assertEqual(staged["foods"][0]["public_id"], "FOOD900001")
             self.assertNotIn("test-api-key", manifest_text)
             self.assertNotIn("test-api-key", staged_text)

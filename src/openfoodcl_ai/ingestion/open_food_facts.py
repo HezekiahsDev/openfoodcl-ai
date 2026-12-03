@@ -156,6 +156,7 @@ def run_ingestion(
     products_by_code: dict[str, FoodProduct] = {}
     issues: list[dict[str, Any]] = []
     nova_excluded_count = 0
+    nova_missing_count = 0
     try:
         for category, payload in fetched:
             products, product_issues = normalize_openfoodfacts_products(
@@ -171,6 +172,9 @@ def run_ingestion(
                 for issue in product_issues
             )
             for product in products:
+                if product.nova_group is None:
+                    nova_missing_count += 1
+                    continue
                 if product.nova_group != 4:
                     nova_excluded_count += 1
                     continue
@@ -206,6 +210,7 @@ def run_ingestion(
                 **manifest,
                 "validation_status": "failed",
                 "nova_excluded_record_count": nova_excluded_count,
+                "nova_missing_record_count": nova_missing_count,
                 "error": message,
             },
         )
@@ -220,6 +225,7 @@ def run_ingestion(
             "validation_status": "passed",
             "curated_product_count": len(products),
             "nova_excluded_record_count": nova_excluded_count,
+            "nova_missing_record_count": nova_missing_count,
             "skipped_product_count": len(issues),
             "sodium_available_count": sum(
                 product.sodium_status == "available" for product in products

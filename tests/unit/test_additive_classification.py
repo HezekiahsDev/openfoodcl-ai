@@ -29,6 +29,20 @@ class AdditiveClassificationTests(unittest.TestCase):
         self.assertEqual(counts["intense_sweeteners"], 1)
         self.assertEqual(set(counts), set(FUNCTIONAL_ROLE_LABELS))
 
+    def test_classifies_letter_and_roman_numeral_suffixes(self) -> None:
+        counts = classify_additive_tags(
+            ["en:e160aiv", "en:e341iii", "en:e450iii", "en:e472e", "en:e322i"]
+        )
+
+        self.assertEqual(counts["colorants"], 1)
+        self.assertEqual(counts["antioxidants_acidity_regulators"], 2)
+        self.assertEqual(counts["emulsifiers_thickeners"], 2)
+
+    def test_does_not_classify_four_digit_or_unrecognized_tags(self) -> None:
+        counts = classify_additive_tags(["en:e1422", "en:e1234567"])
+
+        self.assertEqual(sum(counts.values()), 0)
+
     def test_does_not_classify_unrecognized_tags(self) -> None:
         counts = classify_additive_tags(["en:unknown-additive", "no-e-code"])
 

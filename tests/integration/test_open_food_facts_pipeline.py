@@ -13,6 +13,9 @@ FIXTURE_PATH = Path(__file__).parents[1] / "fixtures" / "openfoodfacts_search.js
 class OpenFoodFactsPipelineTests(unittest.TestCase):
     def test_ingestion_publishes_loadable_versioned_data(self) -> None:
         payload = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+        payload["products"].append(
+            {"code": "0000000000004", "product_name": "Synthetic product without NOVA"}
+        )
 
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
@@ -32,6 +35,7 @@ class OpenFoodFactsPipelineTests(unittest.TestCase):
             self.assertEqual(manifest["curated_product_count"], 2)
             self.assertEqual(manifest["skipped_product_count"], 1)
             self.assertEqual(manifest["nova_excluded_record_count"], 1)
+            self.assertEqual(manifest["nova_missing_record_count"], 1)
             self.assertEqual(manifest["sodium_available_count"], 1)
             self.assertEqual(manifest["sodium_missing_count"], 1)
             self.assertEqual(manifest["functional_role_counts"]["flavor_enhancers"], 1)

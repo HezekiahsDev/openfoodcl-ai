@@ -3,7 +3,6 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
-from urllib.parse import parse_qs, urlparse
 
 from openfoodcl_ai.ingestion.food_data_central import (
     DATA_TYPES,
@@ -37,10 +36,9 @@ class FetchFoodDataCentralTests(unittest.TestCase):
         request = urlopen_mock.call_args.args[0]
         self.assertEqual(result["foods"][0]["fdcId"], 999999999)
         self.assertEqual(request.method, "POST")
-        self.assertEqual(
-            parse_qs(urlparse(request.full_url).query)["api_key"],
-            ["test-api-key"],
-        )
+        self.assertEqual(request.full_url, "https://api.nal.usda.gov/fdc/v1/foods/search")
+        self.assertEqual(request.get_header("X-api-key"), "test-api-key")
+        self.assertNotIn("test-api-key", request.full_url)
         request_body = json.loads(request.data)
         self.assertEqual(request_body["query"], "chickpeas")
         self.assertEqual(request_body["dataType"], list(DATA_TYPES))
@@ -93,8 +91,30 @@ class FoodDataCentralPipelineTests(unittest.TestCase):
             self.assertEqual(staged["foods"][0]["foodNutrients"][0]["amount"], 1.23)
             self.assertNotIn("test-api-key", raw_manifest)
             self.assertNotIn("test-api-key", staged_path.read_text(encoding="utf-8"))
+            self.assertEqual(manifest["staged_files"][0]["total_hits"], 1)
+            self.assertFalse(manifest["staged_files"][0]["results_truncated"])
             self.assertEqual(manifest["fetch_status"], "passed")
             self.assertEqual(manifest["validation_status"], "passed")
+
+    def test_flags_searches_with_more_hits_than_returned(self) -> None:
+        payload = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+        payload["totalHits"] = 250
+
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            with patch(
+                "openfoodcl_ai.ingestion.food_data_central.fetch_search_results",
+                return_value=payload,
+            ):
+                manifest = run_ingestion(
+                    ("chickpeas",),
+                    "test-api-key",
+                    raw_root=root / "raw",
+                    staged_root=root / "staged",
+                )
+
+        self.assertEqual(manifest["staged_files"][0]["total_hits"], 250)
+        self.assertTrue(manifest["staged_files"][0]["results_truncated"])
 
 
 if __name__ == "__main__":
