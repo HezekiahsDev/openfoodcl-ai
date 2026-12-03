@@ -80,7 +80,8 @@ review_status = "noncommercial_only_bulk_access_unverified"
 intended_use = "Non-commercial local flavor-molecule and ingredient reference"
 ingestion_status = "Offline importer implemented for manually downloaded entity and molecule JSON; no bulk API verified"
 
-# Planned sources (CulinaryDB is now implemented; the rest have no importer yet). Terms checked against each source's own
+# Candidate sources added after review. CulinaryDB and PubChem are implemented;
+# the rest have no importer yet. Terms checked against each source's own
 # pages on 2026-12-03; "unconfirmed" means those pages did not state it.
 
 [[sources]]
@@ -104,11 +105,14 @@ name = "PubChem"
 homepage_url = "https://pubchem.ncbi.nlm.nih.gov/"
 api_documentation_url = "https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest"
 policy_url = "https://www.ncbi.nlm.nih.gov/home/about/policies/"
+usage_policy_url = "https://pubchem.ncbi.nlm.nih.gov/docs/programmatic-access"
+property_api_url = "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/property/{properties}/JSON"
 reported_terms = "NCBI places no restrictions on molecular data it holds; some deposited material carries the copyright holder's terms"
+published_request_limit = "No more than 5 requests per second; dynamic throttling via X-Throttling-Control; repeated excess is blocked; no API keys (checked 2026-12-03)"
+client_limits = { cids_per_request = 100, max_cids_per_run = 1000, min_request_interval_seconds = 1.0, busy_backoff_seconds = 10.0 }
 intended_use = "Structures and properties for PubChem IDs already staged from FlavorDB"
-review_status = "request_limits_unconfirmed"
-ingestion_status = "planned_not_implemented"
-priority = 2
+review_status = "usage_policy_reviewed"
+ingestion_status = "Batched property lookup implemented for staged FlavorDB molecules or given CIDs"
 
 [[sources]]
 id = "pyrfume"

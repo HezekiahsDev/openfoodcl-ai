@@ -39,7 +39,7 @@ The software ingests permitted product and ingredient data; normalizes records; 
 
 - Source data must not be used or redistributed until its license, attribution, and access terms are reviewed.
 - Open Food Facts and other sources may impose attribution, share-alike, rate-limit, or API requirements; these must be honored.
-- Recipe datasets are optional until permitted use is established. Candidate sources not yet implemented (PubChem, Pyrfume, Recipe1M+, Food.com) are listed in `config/data_sources.toml` with `ingestion_status = "planned_not_implemented"` and their unchecked terms. “Free to access” does not by itself mean unrestricted or commercially reusable.
+- Recipe datasets are optional until permitted use is established. Candidate sources not yet implemented (Pyrfume, Recipe1M+, Food.com) are listed in `config/data_sources.toml` with `ingestion_status = "planned_not_implemented"` and their unchecked terms. “Free to access” does not by itself mean unrestricted or commercially reusable.
 - Missing, stale, or unmatched data must remain distinguishable from measured zero values.
 - An E-number range may indicate a broad additive class, but shall not alone be used to infer that a substance is synthetic, unsafe, or suitable for a particular replacement.
 - A model score is not a sensory equivalence, health outcome, regulatory status, or safety result.
@@ -156,6 +156,12 @@ Static scientific/reference data may be refreshed manually or periodically. Dyna
 - **FR-058:** The CulinaryDB importer shall read a manually downloaded release zip, or a folder of its four CSV files, without network requests or extracting the zip to disk, and shall stage the recipe, ingredient, compound-ingredient and recipe-ingredient tables with their original column names and text values.
 - **FR-059:** The importer shall fail on a missing file or column, a malformed row, a non-numeric ID, a repeated recipe or entity ID, or an entity ID shared by ingredients and compound ingredients; it shall count unknown references, recipes without ingredients and repeated recipe–entity pairs in the manifest's quality report.
 - **FR-060:** CulinaryDB data shall be marked CC BY-NC-SA 3.0 and non-commercial only in staged output and manifests, and the importer shall not link CulinaryDB entity IDs to FlavorDB until their equivalence has been verified.
+
+### 4.12 PubChem lookup
+
+- **FR-061:** The PubChem lookup shall collect PubChem CIDs from staged FlavorDB runs or take them directly, request a fixed set of computed properties from PUG-REST in batches of at most 100 CIDs, and limit each run to 1,000 CIDs.
+- **FR-062:** The lookup shall send at most one request per second, record PubChem's throttling header for every request, back off when PubChem reports heavy load, retry HTTP 503 a bounded number of times, and stop when PubChem reports the client over its limit.
+- **FR-063:** The lookup shall preserve raw responses, stage each CID with its properties as returned, its PubChem record link and its FlavorDB context, and report missing CIDs and title–name mismatches in the manifest without treating a missing CID as an error.
 
 ## 5. External interface requirements
 

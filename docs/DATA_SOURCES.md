@@ -18,6 +18,7 @@ intended deployment. Publicly accessible does not mean unrestricted.
 | FooDB | Food constituents and food-compound relationships | Food-table importer uses the supplied Food report route; API key required; license and download contents remain unverified | Food-table staging only |
 | FlavorDB | Ingredient-to-flavor-molecule associations and pairing evidence | Manually download selected entity and molecule JSON exports; the local importer makes no network requests | Offline entity and molecule staging only; CC BY-NC-SA 3.0 |
 | CulinaryDB | Recipe ingredient co-occurrence across regional cuisines, for culinary plausibility | Manually download the release zip; the local importer makes no network requests | Static release (last modified 2022-02-04); CC BY-NC-SA 3.0 |
+| PubChem | Structures and computed properties for the PubChem IDs FlavorDB uses as its molecule key | Batched PUG-REST property lookups for staged FlavorDB molecules or given CIDs; at most one request per second | On demand; NCBI places no restrictions on its molecular data |
 
 All importers write raw inputs and run manifests to `data/raw/` and validated,
 source-shaped records to `data/staged/`. These folders are git-ignored; never
@@ -243,6 +244,51 @@ equivalence as unconfirmed until it is checked against FlavorDB exports.
 CulinaryDB is licensed CC BY-NC-SA 3.0: non-commercial use only, with
 attribution, and adaptations shared under the same license.
 
+## PubChem
+
+FlavorDB identifies each molecule by its PubChem compound ID (CID). The PubChem
+lookup collects the CIDs from staged FlavorDB runs, or takes CIDs directly, and
+fetches a fixed set of properties from PubChem's
+[PUG-REST](https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest) service:
+
+```bash
+python -m openfoodcl_ai.ingestion.pubchem --flavordb-run latest
+python -m openfoodcl_ai.ingestion.pubchem --flavordb-run data/staged/flavordb/<run_id>
+python -m openfoodcl_ai.ingestion.pubchem --cid 702 887
+```
+
+It requests `Title`, `IUPACName`, `MolecularFormula`, `MolecularWeight`,
+`ExactMass`, `SMILES`, `ConnectivitySMILES`, `InChI`, `InChIKey`, `XLogP`,
+`TPSA`, `HBondDonorCount` and `HBondAcceptorCount`. Raw responses and the
+manifest go to `data/raw/pubchem/`; staged records go to
+`data/staged/pubchem/<run_id>/compounds.json`. Each staged record keeps the
+CID, a link to its PubChem page, the properties exactly as returned (PubChem
+returns some numbers as text, such as `"MolecularWeight": "46.07"`), and the
+FlavorDB entity IDs and molecule names it came from. A CID PubChem doesn't
+know comes back with no properties and is listed as missing. The manifest also
+counts molecules whose PubChem title differs from FlavorDB's name, a quick
+check that FlavorDB's IDs point at the molecules it names.
+
+**Request limits.** PubChem's
+[usage policy](https://pubchem.ncbi.nlm.nih.gov/docs/programmatic-access) asks
+for no more than 5 requests per second and blocks clients that keep exceeding
+its limits; it offers no API keys. This lookup:
+
+- sends 100 CIDs per request and at most 1,000 CIDs (10 requests) per run;
+- waits at least one second between requests;
+- reads PubChem's `X-Throttling-Control` header after every request, waits 10
+  seconds before the next batch when PubChem reports heavy load (Red or
+  Black), and stops the run if PubChem reports this client over its limit;
+- retries a busy server (HTTP 503) twice, after 10 and 30 seconds.
+
+Each raw file records the throttling header PubChem sent with it. During
+testing on 2026-12-03, PubChem reported its service as overloaded (Black)
+while this client's own usage stayed at 1–2% of its limit.
+
+NCBI's [policies](https://www.ncbi.nlm.nih.gov/home/about/policies/) say NCBI
+places no restrictions on the molecular data it holds, but some deposited
+material carries its submitter's terms, which still apply.
+
 ## Planned sources (not implemented)
 
 These candidates fill gaps the current sources leave. None has an importer yet,
@@ -252,12 +298,10 @@ and each still needs its access terms checked before any data is downloaded.
 
 | Source | Gap it fills | What is known | Still to check |
 |---|---|---|---|
-| [PubChem](https://pubchem.ncbi.nlm.nih.gov/) (NIH) | Structures, identifiers and properties for the PubChem IDs that FlavorDB uses as its molecule key | NCBI places no restrictions on molecular data it holds, but some deposited material carries the depositor's terms | PUG-REST request limits (the docs did not load); a bounded lookup of only staged PubChem IDs would need its own rate limit |
 | [Pyrfume](https://pyrfume.org/) data (GoodScents, Leffingwell) | Human odor descriptors that FlavorDB lacks | Public GitHub repository; the MIT license covers the code, not the datasets. The GoodScents folder is a 2022 web scrape of The Good Scents Company site | Each dataset's upstream terms; Leffingwell's terms (in its readme PDF, not yet read) |
 | [Recipe1M+](http://im2recipe.csail.mit.edu/) (MIT) | Large-scale recipe co-occurrence; about 50,000 recipes carry nutrition data | Project page says "code, data and models are publicly available" and gives citations | Dataset access page and terms of use (not linked from the project page); download size |
 | [Food.com Recipes and Interactions](https://www.kaggle.com/datasets/shuyangli94/food-com-recipes-and-user-interactions) (Kaggle) | User ratings for preference models | Hosted on Kaggle | License, files and account requirements (the page did not render) |
 
-Suggested order: a bounded PubChem lookup for staged FlavorDB molecules first.
 Recipe1M+
 and Food.com are large and their terms unconfirmed; Pyrfume's datasets need
 per-dataset license review before use.

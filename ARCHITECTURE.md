@@ -32,7 +32,7 @@ role-specific candidate generation, and scheduled refresh remain planned.
 ## 3. System context
 
 ```text
- USDA FoodData Central     Open Food Facts     (FlavorDB, FooDB, CulinaryDB)  --- more to come
+ USDA FoodData Central     Open Food Facts     (FlavorDB, FooDB, CulinaryDB, PubChem)  --- more to come
           │                      │                          │
           └──────────────────────┴──────────────────────────┘
                                      │
@@ -85,6 +85,9 @@ attribution and share-alike metadata; it makes no FlavorDB network requests.
 The CulinaryDB importer reads the manually downloaded release zip (four CSV
 files of recipes, ingredients, compound ingredients and recipe-ingredient
 links) in memory, validates its IDs, and stages each table as JSON Lines.
+The PubChem lookup takes the PubChem IDs from staged FlavorDB runs and fetches
+their computed properties in batches, within PubChem's published request
+limits.
 The molecule export format is undocumented and unchecked against a real file. No bulk API
 has been confirmed. The supplied FooDB API documentation describes Food,
 Compound, and Content queries requiring an API key and identifies a Food report

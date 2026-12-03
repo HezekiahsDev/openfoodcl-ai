@@ -256,6 +256,7 @@ and they will only appear where the evidence supports them.
     CSV and JSON releases
   - FlavorDB ingredient and flavor-molecule JSON files you download yourself
   - CulinaryDB's 45,772 recipes from 26 cuisines and the ingredients each uses
+  - PubChem structures and properties for the molecules in staged FlavorDB data
 
 **Not built yet:** linking records across sources, category analytics,
 ingredient suggestions and scheduled refreshes. See the [roadmap](#roadmap).
@@ -291,10 +292,10 @@ seconds apart to respect the source's rate limit, so it takes about 30 seconds.
 | [FooDB](https://foodb.ca/) | Food compounds and how much of each a food contains | API (`FOODB_API_KEY`), saved responses, or local bulk releases | Reported non-commercial; unverified |
 | [FlavorDB](https://cosylab.iiitd.edu.in/flavordb/) | Flavor molecules found in each ingredient | JSON files downloaded by hand; no network requests | CC BY-NC-SA 3.0 |
 | [CulinaryDB](https://cosylab.iiitd.edu.in/culinarydb/) | Which ingredients real recipes combine, across 26 cuisines | Release zip (5.3 MB) downloaded by hand; no network requests | CC BY-NC-SA 3.0 |
+| [PubChem](https://pubchem.ncbi.nlm.nih.gov/) | Structure, formula, weight and other properties of each FlavorDB molecule | Batched API lookups, at most one request per second | NCBI: no restrictions on its molecular data |
 
-Planned, not yet implemented: PubChem (molecule structures and properties),
-Pyrfume (odor descriptors), Recipe1M+ and Food.com (recipes and ratings). Their
-terms still need checking.
+Planned, not yet implemented: Pyrfume (odor descriptors), Recipe1M+ and
+Food.com (recipes and ratings). Their terms still need checking.
 
 Every source has its own terms. Check them before downloading, and especially
 before publishing anything derived from the data. FooDB's license is
@@ -328,6 +329,10 @@ python -m openfoodcl_ai.ingestion.flavordb /path/to/entity.json /path/to/molecul
 
 # CulinaryDB: the release zip you downloaded, or a folder of its CSV files
 python -m openfoodcl_ai.ingestion.culinarydb /path/to/CulinaryDB.zip
+
+# PubChem: properties for the molecules in a staged FlavorDB run, or given CIDs
+python -m openfoodcl_ai.ingestion.pubchem --flavordb-run latest
+python -m openfoodcl_ai.ingestion.pubchem --cid 702 887
 ```
 
 ## How the data flows
@@ -389,8 +394,8 @@ Commit messages use `feat:`, `fix:` or `chore:` prefixes; see
 3. Link ingredients across sources, recording how each match was made and
    keeping uncertain matches reviewable.
 4. Add descriptive analysis by product category and additive role.
-5. Check whether CulinaryDB and FlavorDB share entity IDs, then look up
-   staged FlavorDB molecules in PubChem.
+5. Check whether CulinaryDB and FlavorDB share entity IDs, using real
+   FlavorDB downloads and their PubChem properties.
 6. Build a reviewed catalogue of candidate ingredients for each role.
 7. Suggest ingredients only where a role has enough evidence. Preservation
    stays discovery-only, with no shelf-life guidance.
