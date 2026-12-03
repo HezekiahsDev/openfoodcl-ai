@@ -237,3 +237,4 @@ they are not MVP requirements.
 - [Product Requirements Document](docs/PRD.md)
 - [Software Requirements Specification](docs/SRS.md)
 - [Project setup and data workflow](README.md)
+- [Data source import details](docs/DATA_SOURCES.md)
