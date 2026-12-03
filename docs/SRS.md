@@ -141,12 +141,14 @@ Static scientific/reference data may be refreshed manually or periodically. Dyna
 - **FR-049:** The system shall not publish or redistribute FooDB data until the source's data license and retention terms have been verified.
 - **FR-054:** The FooDB importer shall accept local JSON files in the documented API response format, validate the response status and Food-table records, and stage them without API credentials or network requests.
 - **FR-055:** The FooDB CSV importer shall read a locally extracted FooDB CSV release without network requests, stage only user-selected compounds (at most 200 per run), their compound-type Content rows, and the foods those rows reference, keep every value as original text with blank cells as null, fail on missing files or required columns, and record input checksums and a quality summary (missing compounds, blank amounts and units, duplicate food-compound pairs, unit and citation-type counts) in its manifest.
+- **FR-056:** The FooDB release importer shall also read a locally extracted JSON release (`Compound.json`, `Content.json`, `Food.json`, each a JSON array or one object per line) with the same selection, limits and quality summary as FR-055, keep JSON values unchanged, compare identifiers as trimmed text, and fail on missing files, missing keys or unreadable JSON.
 
 ### 4.10 FlavorDB ingestion
 
-- **FR-050:** The FlavorDB importer shall accept user-selected JSON exports downloaded from individual official entity pages and shall not make automated network requests or crawl FlavorDB.
+- **FR-050:** The FlavorDB importer shall accept user-selected JSON exports downloaded from individual official entity pages or molecule panels and shall not make automated network requests or crawl FlavorDB.
 - **FR-051:** The importer shall validate entity and molecule identifiers and names, preserve the source-shaped entity export, and record its entity URL, attribution, and license.
 - **FR-052:** FlavorDB data shall be marked CC BY-NC-SA 3.0 and non-commercial only; attribution and share-alike requirements shall remain visible in staged records and manifests.
+- **FR-057:** The FlavorDB importer shall treat a JSON object with `entity_id` as an entity export and one with `pubchem_id` and no `entity_id` as a molecule export, reject other objects and molecules repeated across input files, and mark molecule records as having no documented source URL and an unverified export schema.
 - **FR-053:** Where a FlavorDB molecule export includes an upstream FooDB identifier, the importer shall preserve a link to that specific FooDB compound record without implying that all FlavorDB data originated from FooDB.
 
 ## 5. External interface requirements

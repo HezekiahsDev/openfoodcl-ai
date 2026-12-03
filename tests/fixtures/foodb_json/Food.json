@@ -1,0 +1,5 @@
+[
+  {"id": 7001, "public_id": "FOOD907001", "name": "Synthetic berry", "name_scientific": "Testus baccata", "food_group": "Fruits"},
+  {"id": 7002, "public_id": "FOOD907002", "name": "Synthetic leaf", "name_scientific": "Testus folia", "food_group": "Herbs and Spices"},
+  {"id": 7003, "public_id": "FOOD907003", "name": "Synthetic root", "name_scientific": "Testus radix", "food_group": "Vegetables"}
+]

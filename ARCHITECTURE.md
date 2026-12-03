@@ -80,8 +80,9 @@ and SR Legacy records in bounded queries, and writes raw responses plus
 validated source-shaped records to staging. It does not yet match records to
 Open Food Facts products or publish curated nutrition data. FlavorDB's official
 FAQ describes per-entity and molecule JSON downloads under CC BY-NC-SA 3.0.
-Its offline importer stages manually downloaded entity JSON with attribution
-and share-alike metadata; it makes no FlavorDB network requests. No bulk API
+Its offline importer stages manually downloaded entity and molecule JSON with
+attribution and share-alike metadata; it makes no FlavorDB network requests.
+The molecule export format is undocumented and unchecked against a real file. No bulk API
 has been confirmed. The supplied FooDB API documentation describes Food,
 Compound, and Content queries requiring an API key and identifies a Food report
 endpoint. An unauthenticated request to that endpoint returned HTTP 403; the
@@ -91,7 +92,9 @@ response format or offline API-response JSON files. Neither has been run
 against the live service or a downloaded source file. FooDB's credential scope,
 bulk-download contents, and data license remain unverified, so live retrieval
 and redistribution are blocked pending license review. Compound and Content
-table routes are not implemented.
+table routes are not implemented. The offline release importer
+(`foodb_csv.py`) reads either the CSV release or the JSON release through
+DuckDB, keeping JSON records unchanged.
 
 ### 4.2 Normalization and quality — `src/openfoodcl_ai/normalization/`
 

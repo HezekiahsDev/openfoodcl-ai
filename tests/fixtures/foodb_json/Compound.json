@@ -1,0 +1,3 @@
+{"id": 901, "public_id": "FDB900001", "name": "Synthetic pigment", "description": "Synthetic fixture compound.\nDescription spans two lines, with a comma.", "moldb_inchikey": "AAAAAAAAAAAAAA-BBBBBBBBBB-N"}
+{"id": 902, "public_id": "FDB900002", "name": "Synthetic acid", "description": "Synthetic fixture compound.", "moldb_inchikey": "CCCCCCCCCCCCCC-DDDDDDDDDD-N"}
+{"id": 903, "public_id": "FDB900003", "name": "Unrequested compound", "description": "Must not be staged.", "moldb_inchikey": "EEEEEEEEEEEEEE-FFFFFFFFFF-N"}

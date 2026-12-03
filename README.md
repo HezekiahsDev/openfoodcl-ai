@@ -64,7 +64,7 @@ does not automatically mean unrestricted.
 | Open Food Facts | Inspect products, nutrition, ingredients, NOVA tags, and additive tags across food categories | One bounded category-filtered API request per configured category; keep source product IDs | Dynamic; refresh manually and respect the search rate limit |
 | USDA FoodData Central | Nutrition reference for candidate ingredients | Bounded API searches limited to Foundation and SR Legacy records; keep FDC IDs and original nutrient fields | Reference data; refresh manually or periodically |
 | FooDB | Food constituents and food-compound relationships | Food-table importer uses the supplied Food report route; API key required; license and download contents remain unverified | Food-table staging only |
-| FlavorDB | Ingredient-to-flavor-molecule associations and pairing evidence | Manually download selected entity JSON exports; the local importer makes no network requests | Offline entity staging only; CC BY-NC-SA 3.0 |
+| FlavorDB | Ingredient-to-flavor-molecule associations and pairing evidence | Manually download selected entity and molecule JSON exports; the local importer makes no network requests | Offline entity and molecule staging only; CC BY-NC-SA 3.0 |
 | Recipe/pairing dataset (to be selected) | Ingredient co-occurrence for culinary plausibility | Add only after confirming access, license, attribution, and deployment compatibility | Usually a versioned snapshot |
 
 The initial importer queries seasonings, sauces, beverages, snacks, desserts,
@@ -225,6 +225,18 @@ python -m openfoodcl_ai.ingestion.foodb_csv \
   --compound-id FDB000004 --compound-list /path/to/compounds.txt
 ```
 
+The same importer reads FooDB's JSON release with `--json-dir`, pointed at a
+folder holding `Compound.json`, `Content.json` and `Food.json`. Each file may be
+a JSON array or one object per line, with the CSV column names as keys. JSON
+records are staged unchanged under `data/staged/foodb_json/`, so numbers stay
+numbers. These file names and the layout have not been checked against a real
+download; a missing file or key stops the run.
+
+```bash
+python -m openfoodcl_ai.ingestion.foodb_csv \
+  --json-dir /path/to/foodb_json --compound-id FDB000004
+```
+
 It makes no network requests and does not copy the CSV files; the manifest
 records their checksums instead. It stages the selected compounds, their
 compound-type `Content.csv` rows and the referenced foods under
@@ -241,17 +253,24 @@ retention terms have been verified.** The Compound and Content tables are not
 implemented because their endpoint routes have not been confirmed. FooDB's
 download page is also still inaccessible from this environment.
 
-### Stage FlavorDB entity exports
+### Stage FlavorDB entity and molecule exports
 
-FlavorDB's official FAQ offers JSON downloads from individual entity pages.
-Download only the entities you need from the [FlavorDB site](https://cosylab.iiitd.edu.in/flavordb/)
-and pass the downloaded `.json` files to the offline importer:
+FlavorDB's official FAQ offers JSON downloads from individual entity pages and
+molecule panels. Download only the entities and molecules you need from the
+[FlavorDB site](https://cosylab.iiitd.edu.in/flavordb/) and pass the downloaded
+`.json` files to the offline importer:
 
 ```bash
-python -m openfoodcl_ai.ingestion.flavordb /path/to/entity.json
+python -m openfoodcl_ai.ingestion.flavordb /path/to/entity.json /path/to/molecule.json
 ```
 
-Multiple selected entity files can be passed in one run. The importer validates
+Multiple files of either kind can be passed in one run. A file with
+`entity_id` is read as an entity export; a file with `pubchem_id` and no
+`entity_id` is read as a molecule export and staged as `molecule_<pubchem_id>.json`.
+FlavorDB documents neither format. Molecule exports are checked only for the
+fields entity exports carry for each molecule (`pubchem_id`, `common_name`),
+no real molecule download has been checked yet, and staged molecule records
+carry no source link because no molecule URL is documented. The importer validates
 entity and molecule identifiers, preserves the original JSON in `data/raw/`,
 and stages source-shaped records in `data/staged/flavordb/`. It does not call
 FlavorDB or crawl the site. The entity page and download links it records

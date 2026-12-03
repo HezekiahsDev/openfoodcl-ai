@@ -8,9 +8,11 @@ from openfoodcl_ai.ingestion.foodb_csv import (
     FooDBCSVError,
     read_compound_list,
     run_csv_ingestion,
+    run_json_ingestion,
 )
 
 FIXTURE_DIR = Path(__file__).parents[1] / "fixtures" / "foodb_csv"
+JSON_FIXTURE_DIR = Path(__file__).parents[1] / "fixtures" / "foodb_json"
 
 
 class FooDBCSVIngestionTests(unittest.TestCase):
@@ -130,6 +132,96 @@ class FooDBCSVIngestionTests(unittest.TestCase):
             encoding="utf-8",
         )
         self.assertEqual(read_compound_list(list_path), ["FDB900001", "FDB900002"])
+
+
+class FooDBJSONIngestionTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._temporary_directory = tempfile.TemporaryDirectory()
+        self.root = Path(self._temporary_directory.name)
+
+    def tearDown(self) -> None:
+        self._temporary_directory.cleanup()
+
+    def _run(self, compound_ids, json_dir: Path = JSON_FIXTURE_DIR) -> dict:
+        return run_json_ingestion(
+            json_dir,
+            compound_ids,
+            raw_root=self.root / "raw",
+            staged_root=self.root / "staged",
+        )
+
+    def _staged(self, manifest: dict, file_name: str) -> dict:
+        path = self.root / "staged" / "foodb_json" / manifest["run_id"] / file_name
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def test_stages_selected_records_from_json_lines_and_arrays(self) -> None:
+        manifest = self._run(["FDB900001", "FDB900002"])
+
+        compounds = self._staged(manifest, "compounds.json")
+        contents = self._staged(manifest, "contents.json")["contents"]
+        foods = self._staged(manifest, "foods.json")["foods"]
+
+        self.assertEqual(compounds["ingestion_method"], "local_json_release")
+        self.assertEqual(
+            sorted(record["public_id"] for record in compounds["compounds"]),
+            ["FDB900001", "FDB900002"],
+        )
+        self.assertEqual(sorted(record["id"] for record in contents), [1, 2, 3, 4])
+        self.assertEqual(
+            sorted(record["public_id"] for record in foods),
+            ["FOOD907001", "FOOD907002"],
+        )
+        self.assertEqual(manifest["record_count"], 8)
+        self.assertEqual(
+            [entry["file_name"] for entry in manifest["input_files"]],
+            ["Compound.json", "Content.json", "Food.json"],
+        )
+        self.assertTrue(
+            (self.root / "raw" / f"foodb_json_{manifest['run_id']}.manifest.json").is_file()
+        )
+
+    def test_keeps_json_values_unchanged(self) -> None:
+        manifest = self._run(["FDB900001", "FDB900002"])
+        contents = {
+            record["id"]: record
+            for record in self._staged(manifest, "contents.json")["contents"]
+        }
+
+        self.assertEqual(contents[1]["orig_content"], 12.5)
+        self.assertIsNone(contents[3]["orig_content"])
+        self.assertEqual(contents[4]["orig_content"], 0.0)
+
+    def test_quality_report_matches_csv_release(self) -> None:
+        compound_ids = ["FDB900001", "FDB900002", "FDB999999"]
+        json_quality = self._run(compound_ids)["quality"]
+        csv_quality = run_csv_ingestion(
+            FIXTURE_DIR,
+            compound_ids,
+            raw_root=self.root / "raw",
+            staged_root=self.root / "staged",
+        )["quality"]
+
+        self.assertEqual(json_quality, csv_quality)
+
+    def test_fails_visibly_on_missing_file_key_or_bad_json(self) -> None:
+        json_dir = self.root / "release"
+        shutil.copytree(JSON_FIXTURE_DIR, json_dir)
+        (json_dir / "Food.json").unlink()
+        with self.assertRaisesRegex(FooDBCSVError, "no Food.json"):
+            self._run(["FDB900001"], json_dir)
+
+        shutil.copy(JSON_FIXTURE_DIR / "Food.json", json_dir / "Food.json")
+        (json_dir / "Content.json").write_text(
+            '{"id": 1, "source_id": 901, "source_type": "Compound", "food_id": 7001}\n',
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(FooDBCSVError, "missing expected key"):
+            self._run(["FDB900001"], json_dir)
+
+        (json_dir / "Content.json").write_text("{not json", encoding="utf-8")
+        with self.assertRaisesRegex(FooDBCSVError, "not readable JSON"):
+            self._run(["FDB900001"], json_dir)
+        self.assertFalse((self.root / "staged").exists())
 
 
 if __name__ == "__main__":

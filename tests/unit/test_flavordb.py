@@ -11,6 +11,7 @@ from openfoodcl_ai.ingestion.flavordb import (
 )
 
 FIXTURE_PATH = Path(__file__).parents[1] / "fixtures" / "flavordb_entity.json"
+MOLECULE_FIXTURE_PATH = Path(__file__).parents[1] / "fixtures" / "flavordb_molecule.json"
 
 
 class FlavorDBPipelineTests(unittest.TestCase):
@@ -101,6 +102,76 @@ class FlavorDBPipelineTests(unittest.TestCase):
                     raw_root=root / "raw",
                     staged_root=root / "staged",
                 )
+
+    def test_imports_molecule_export_alongside_entity_export(self) -> None:
+        source_bytes = MOLECULE_FIXTURE_PATH.read_bytes()
+        molecule = json.loads(source_bytes)
+
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            manifest = run_ingestion(
+                (FIXTURE_PATH, MOLECULE_FIXTURE_PATH),
+                raw_root=root / "raw",
+                staged_root=root / "staged",
+            )
+            run_id = manifest["run_id"]
+            raw_path = root / "raw" / "flavordb" / run_id / "molecule_900000002.json"
+            staged = json.loads(
+                (
+                    root / "staged" / "flavordb" / run_id / "molecule_900000002.json"
+                ).read_text(encoding="utf-8")
+            )
+
+            self.assertEqual(raw_path.read_bytes(), source_bytes)
+            self.assertEqual(staged["molecule"], molecule)
+            self.assertEqual(staged["license"], LICENSE)
+            self.assertIsNone(staged["source_record_url"])
+            self.assertEqual(staged["source_url_status"], "not_documented")
+            self.assertEqual(
+                staged["upstream_source_references"],
+                [
+                    {
+                        "source": "FooDB",
+                        "source_record_id": "FDB900002",
+                        "source_record_url": "http://foodb.ca/compounds/FDB900002",
+                        "pubchem_id": 900000002,
+                    }
+                ],
+            )
+            self.assertEqual(manifest["input_file_count"], 2)
+            self.assertEqual(manifest["entity_count"], 1)
+            self.assertEqual(manifest["molecule_export_count"], 1)
+            self.assertEqual(
+                [entry["export_type"] for entry in manifest["staged_files"]],
+                ["entity", "molecule"],
+            )
+
+    def test_rejects_invalid_duplicate_and_unrecognized_molecule_exports(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            invalid_path = root / "invalid.json"
+            invalid_path.write_text('{"pubchem_id": "1", "common_name": "x"}', encoding="utf-8")
+            with self.assertRaisesRegex(FlavorDBError, "molecule export invalid.json"):
+                run_ingestion(
+                    (invalid_path,), raw_root=root / "raw", staged_root=root / "staged"
+                )
+
+            duplicate_path = root / "duplicate.json"
+            duplicate_path.write_bytes(MOLECULE_FIXTURE_PATH.read_bytes())
+            with self.assertRaisesRegex(FlavorDBError, "molecule 900000002 appears"):
+                run_ingestion(
+                    (MOLECULE_FIXTURE_PATH, duplicate_path),
+                    raw_root=root / "raw",
+                    staged_root=root / "staged",
+                )
+
+            unknown_path = root / "unknown.json"
+            unknown_path.write_text('{"name": "basil"}', encoding="utf-8")
+            with self.assertRaisesRegex(FlavorDBError, "neither an entity export"):
+                run_ingestion(
+                    (unknown_path,), raw_root=root / "raw", staged_root=root / "staged"
+                )
+            self.assertFalse((root / "staged").exists())
 
 
 if __name__ == "__main__":
