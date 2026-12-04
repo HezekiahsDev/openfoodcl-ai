@@ -113,8 +113,9 @@ rows = [
             if count > 0
         )
         or "No recognized E-number ranges",
+        # Text throughout, so the column can mix amounts and "Not available".
         "Sodium (mg/100 g)": (
-            product.sodium_mg_per_100g
+            f"{product.sodium_mg_per_100g:g}"
             if product.sodium_mg_per_100g is not None
             else "Not available"
         ),
