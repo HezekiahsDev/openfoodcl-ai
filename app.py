@@ -46,7 +46,11 @@ st.caption(
     "Sodium is shown in mg per 100 g when reported by the source."
 )
 
-role_filter_labels = {"All roles": None, **FUNCTIONAL_ROLE_LABELS}
+# Shown label -> role key (FUNCTIONAL_ROLE_LABELS maps the other way).
+role_filter_labels = {
+    "All roles": None,
+    **{label: role for role, label in FUNCTIONAL_ROLE_LABELS.items()},
+}
 selected_role_label = st.selectbox("Filter by additive role", role_filter_labels)
 selected_role = role_filter_labels[selected_role_label]
 visible_products = (
