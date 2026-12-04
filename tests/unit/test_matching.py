@@ -1,3 +1,4 @@
+import csv
 import json
 import shutil
 import tempfile
@@ -7,12 +8,22 @@ from unittest import mock
 
 from openfoodcl_ai.ingestion import culinarydb, flavordb, foodb, foodb_csv
 from openfoodcl_ai.normalization import matching
+from openfoodcl_ai.normalization.decisions import merge_decisions
 from openfoodcl_ai.normalization.matching import (
     MIN_ENTITY_OVERLAP,
     summarize_entity_check,
 )
-from openfoodcl_ai.normalization.names import normalize_name, split_synonyms
-from openfoodcl_ai.storage.warehouse import build_warehouse, open_warehouse
+from openfoodcl_ai.normalization.names import (
+    leading_match_key,
+    match_key,
+    normalize_name,
+    split_synonyms,
+)
+from openfoodcl_ai.storage.warehouse import (
+    build_warehouse,
+    export_review_queue,
+    open_warehouse,
+)
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 REGISTRY = Path(__file__).parents[2] / "config" / "data_sources.toml"
@@ -33,6 +44,22 @@ class NameTests(unittest.TestCase):
         )
         self.assertEqual(split_synonyms(None), [])
 
+    def test_match_key_drops_brackets_and_plurals(self) -> None:
+        self.assertEqual(match_key("Chickpeas (garbanzo beans)"), "chickpea")
+        self.assertEqual(match_key("Tomatoes, raw"), "tomato raw")
+        self.assertEqual(match_key("Berries"), "berry")
+        self.assertEqual(match_key("Asparagus"), "asparagus")
+        self.assertEqual(match_key("Peas"), "pea")
+        self.assertIsNone(match_key("(only brackets)"))
+
+    def test_leading_match_key_ignores_commas_in_brackets(self) -> None:
+        self.assertEqual(
+            leading_match_key("Chickpeas (garbanzo beans, bengal gram), mature seeds, raw"),
+            "chickpea",
+        )
+        self.assertEqual(leading_match_key("Peppers, sweet, green, raw"), "pepper")
+        self.assertIsNone(leading_match_key("Chickpea flour (besan, fine)"))
+
 
 class EntityCheckVerdictTests(unittest.TestCase):
     def test_verdicts(self) -> None:
@@ -51,7 +78,9 @@ class EntityCheckVerdictTests(unittest.TestCase):
         self.assertEqual(summary["agreement_rate"], 0.8)
 
 
-class LinkingInWarehouseTests(unittest.TestCase):
+class WarehouseTestCase(unittest.TestCase):
+    """Shared setup for tests that stage sources and build a warehouse."""
+
     def setUp(self) -> None:
         self._temporary_directory = tempfile.TemporaryDirectory()
         self.root = Path(self._temporary_directory.name)
@@ -61,7 +90,13 @@ class LinkingInWarehouseTests(unittest.TestCase):
         self._temporary_directory.cleanup()
 
     def _build(self) -> dict:
-        return build_warehouse(self.root / "staged", self.root / "curated", REGISTRY)
+        return build_warehouse(
+            self.root / "staged", self.root / "curated", REGISTRY, self.decisions
+        )
+
+    @property
+    def decisions(self) -> Path:
+        return self.root / "match_decisions.csv"
 
     def _stage_pubchem(self, compounds: list[dict]) -> None:
         run = self.root / "staged" / "pubchem" / "20260101T000000000000Z"
@@ -88,6 +123,30 @@ class LinkingInWarehouseTests(unittest.TestCase):
             paths.append(path)
         flavordb.run_ingestion(paths, **self.roots)
 
+    def _stage_culinarydb_with_second_corn(self) -> None:
+        # Two ingredients share the synonym "corn", so a food named "Corn" is ambiguous.
+        folder = self.root / "culinarydb"
+        shutil.copytree(FIXTURES / "culinarydb", folder)
+        with (folder / "02_Ingredients.csv").open("a", encoding="utf-8") as handle:
+            handle.write("Sweet Corn,sweet corn; corn,57,Maize\n")
+        culinarydb.run_ingestion(folder, **self.roots)
+
+    def _stage_fdc(self, descriptions: dict[int, str]) -> None:
+        run = self.root / "staged" / "food_data_central" / "20260101T000000000000Z"
+        run.mkdir(parents=True)
+        foods = [
+            {"fdcId": fdc_id, "dataType": "Foundation", "description": description}
+            for fdc_id, description in descriptions.items()
+        ]
+        (run / "query_01.json").write_text(
+            json.dumps({"foodSearchCriteria": {"query": "test"}, "foods": foods})
+        )
+        (run / "manifest.json").write_text(
+            json.dumps({"validation_status": "passed", "source_registry_id": "food_data_central"})
+        )
+
+
+class LinkingInWarehouseTests(WarehouseTestCase):
     def test_links_flavordb_molecules_to_pubchem_and_foodb_by_shared_id(self) -> None:
         flavordb.run_ingestion(
             (FIXTURES / "flavordb_entity.json", FIXTURES / "flavordb_molecule.json"), **self.roots
@@ -203,29 +262,7 @@ class LinkingInWarehouseTests(unittest.TestCase):
         self.assertIsNone(check["agreement_rate"])
 
 
-class IngredientTablesTests(LinkingInWarehouseTests):
-    def _stage_culinarydb_with_second_corn(self) -> None:
-        # Two ingredients share the synonym "corn", so a food named "Corn" is ambiguous.
-        folder = self.root / "culinarydb"
-        shutil.copytree(FIXTURES / "culinarydb", folder)
-        with (folder / "02_Ingredients.csv").open("a", encoding="utf-8") as handle:
-            handle.write("Sweet Corn,sweet corn; corn,57,Maize\n")
-        culinarydb.run_ingestion(folder, **self.roots)
-
-    def _stage_fdc(self, descriptions: dict[int, str]) -> None:
-        run = self.root / "staged" / "food_data_central" / "20260101T000000000000Z"
-        run.mkdir(parents=True)
-        foods = [
-            {"fdcId": fdc_id, "dataType": "Foundation", "description": description}
-            for fdc_id, description in descriptions.items()
-        ]
-        (run / "query_01.json").write_text(
-            json.dumps({"foodSearchCriteria": {"query": "test"}, "foods": foods})
-        )
-        (run / "manifest.json").write_text(
-            json.dumps({"validation_status": "passed", "source_registry_id": "food_data_central"})
-        )
-
+class IngredientTablesTests(WarehouseTestCase):
     def test_builds_ingredients_names_and_recipes(self) -> None:
         culinarydb.run_ingestion(FIXTURES / "culinarydb", **self.roots)
 
@@ -311,6 +348,8 @@ class IngredientTablesTests(LinkingInWarehouseTests):
                 ("flavordb", "901", "culinarydb:2000", "exact_name", 1, "confirmed"),
                 ("food_data_central", "1", "culinarydb:56", "exact_name", 2, "needs_review"),
                 ("food_data_central", "1", "culinarydb:57", "exact_name", 2, "needs_review"),
+                # No exact match: "Peppers" is similar to "pepper bell", so only suggested.
+                ("food_data_central", "2", "culinarydb:362", "similar_name", 1, "suggested"),
                 # Matched on FooDB's scientific name.
                 ("foodb", "FOOD900001", "culinarydb:0", "exact_name", 1, "confirmed"),
             ],
@@ -320,9 +359,14 @@ class IngredientTablesTests(LinkingInWarehouseTests):
         self.assertEqual(
             summary["target_records_by_outcome"],
             {
-                "flavordb": {"confirmed": 2, "needs_review": 0, "unmatched": 1},
-                "food_data_central": {"confirmed": 0, "needs_review": 1, "unmatched": 1},
-                "foodb": {"confirmed": 1, "needs_review": 0, "unmatched": 0},
+                "flavordb": {"confirmed": 2, "needs_review": 0, "suggested": 0, "unmatched": 1},
+                "food_data_central": {
+                    "confirmed": 0,
+                    "needs_review": 1,
+                    "suggested": 1,
+                    "unmatched": 0,
+                },
+                "foodb": {"confirmed": 1, "needs_review": 0, "suggested": 0, "unmatched": 0},
             },
         )
         self.assertEqual(
@@ -353,6 +397,111 @@ class IngredientTablesTests(LinkingInWarehouseTests):
                     ("56", "culinarydb:56", "shared_id", "confirmed"),
                 ],
             )
+
+
+class ReviewTests(WarehouseTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self._stage_culinarydb_with_second_corn()
+        self._stage_fdc(
+            {
+                1: "Corn",  # two exact candidates: needs review
+                2: "Peppers, sweet, green, raw",  # suggested: Bell Pepper
+                3: "Hen eggs, whole",  # suggested: Egg
+                4: "Synthetic gadget",  # nothing similar
+            }
+        )
+
+    def _links(self) -> list[tuple]:
+        with open_warehouse(self.root / "curated") as connection:
+            return connection.execute(
+                "SELECT target_record_id, ingredient_id, method, decision, status "
+                "FROM ingredient_links ORDER BY ALL"
+            ).fetchall()
+
+    def _write_decisions(self, rows: list[tuple[str, str, str]]) -> None:
+        lines = ["target_source,target_record_id,ingredient_id,decision"]
+        lines += [f"food_data_central,{record},{ingredient},{decision}" for record, ingredient, decision in rows]
+        self.decisions.write_text("\n".join(lines) + "\n")
+
+    def test_suggests_but_never_confirms_similar_names(self) -> None:
+        self._build()
+
+        suggested = [link for link in self._links() if link[2] == "similar_name"]
+        self.assertEqual(
+            suggested,
+            [
+                ("2", "culinarydb:362", "similar_name", None, "suggested"),
+                ("3", "culinarydb:0", "similar_name", None, "suggested"),
+            ],
+        )
+
+    def test_applies_accepted_rejected_added_and_stale_decisions(self) -> None:
+        self._write_decisions(
+            [
+                ("1", "culinarydb:56", "accept"),  # picks one of two exact candidates
+                ("2", "culinarydb:362", "reject"),  # turns down a suggestion
+                ("4", "culinarydb:2000", "accept"),  # a link no rule proposed
+                ("99", "culinarydb:0", "accept"),  # record not in this build
+            ]
+        )
+
+        manifest = self._build()
+
+        self.assertEqual(
+            self._links(),
+            [
+                ("1", "culinarydb:56", "exact_name", "accept", "confirmed"),
+                ("1", "culinarydb:57", "exact_name", None, "needs_review"),
+                ("2", "culinarydb:362", "similar_name", "reject", "rejected"),
+                ("3", "culinarydb:0", "similar_name", None, "suggested"),
+                ("4", "culinarydb:2000", "reviewed", "accept", "confirmed"),
+            ],
+        )
+        summary = manifest["linking"]["ingredients"]
+        self.assertEqual(summary["match_decisions"], {"applied": 3, "stale": 1})
+        self.assertEqual(
+            summary["target_records_by_outcome"]["food_data_central"],
+            {"confirmed": 2, "needs_review": 0, "suggested": 1, "unmatched": 1},
+        )
+        self.assertEqual(manifest["match_decisions"]["rows"], 4)
+        self.assertIsNotNone(manifest["match_decisions"]["sha256"])
+
+    def test_review_queue_round_trip(self) -> None:
+        self._build()
+        queue = self.root / "review_queue.csv"
+
+        count = export_review_queue(self.root / "curated", queue)
+
+        with queue.open(encoding="utf-8") as handle:
+            rows = list(csv.DictReader(handle))
+        self.assertEqual(count, 4)
+        self.assertEqual(
+            [(row["target_record_id"], row["ingredient_id"], row["status"]) for row in rows],
+            [
+                ("1", "culinarydb:56", "needs_review"),
+                ("1", "culinarydb:57", "needs_review"),
+                ("2", "culinarydb:362", "suggested"),
+                ("3", "culinarydb:0", "suggested"),
+            ],
+        )
+        self.assertEqual(rows[0]["ingredient_name"], "Corn")
+
+        rows[0]["decision"] = "Accept"
+        rows[2]["decision"] = "reject"
+        with queue.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+            writer.writeheader()
+            writer.writerows(rows)
+        counts = merge_decisions(queue, self.decisions)
+        self._build()
+        export_review_queue(self.root / "curated", queue)
+
+        self.assertEqual(counts, {"added": 2, "replaced": 0, "skipped": 2, "total": 2})
+        with queue.open(encoding="utf-8") as handle:
+            remaining = [row["target_record_id"] for row in csv.DictReader(handle)]
+        # Record 1 is confirmed and record 2's only suggestion is rejected.
+        self.assertEqual(remaining, ["3"])
 
 
 if __name__ == "__main__":

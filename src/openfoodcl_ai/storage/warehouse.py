@@ -14,6 +14,8 @@ to other sources by name, and the recipes (see ``normalization.matching``).
 """
 
 import argparse
+import csv
+import io
 import json
 import sys
 import tempfile
@@ -25,7 +27,17 @@ from typing import Any
 
 import duckdb
 
-from openfoodcl_ai.ingestion._io import sha256_file, write_json_atomically
+from openfoodcl_ai.ingestion._io import (
+    sha256_file,
+    write_bytes_atomically,
+    write_json_atomically,
+)
+from openfoodcl_ai.normalization.decisions import (
+    DEFAULT_DECISIONS,
+    MatchDecisionError,
+    merge_decisions,
+    read_decisions,
+)
 from openfoodcl_ai.normalization.matching import (
     build_ingredient_tables,
     build_molecule_tables,
@@ -142,6 +154,7 @@ DERIVED_TABLES = (
     "ingredients",
     "ingredient_names",
     "ingredient_link_targets",
+    "match_decisions",
     "ingredient_links",
     "recipes",
     "recipe_ingredients",
@@ -184,10 +197,15 @@ def build_warehouse(
     staged_root: Path = Path("data/staged"),
     curated_root: Path = Path("data/curated"),
     registry_path: Path = DEFAULT_REGISTRY,
+    decisions_path: Path = DEFAULT_DECISIONS,
 ) -> dict[str, Any]:
     """Build a new warehouse version from the latest staged runs and publish it."""
     built_at = datetime.now(timezone.utc)
     version = built_at.strftime("%Y%m%dT%H%M%S%fZ")
+    try:
+        decisions = read_decisions(decisions_path)
+    except MatchDecisionError as error:
+        raise WarehouseError(str(error)) from error
     runs = select_source_runs(staged_root, curated_root)
     registry = _read_registry(registry_path)
     licenses = {run.source: _license(run.manifest, registry) for run in runs}
@@ -212,7 +230,7 @@ def build_warehouse(
             linking = build_molecule_tables(connection)
             linking["entity_id_check"] = check_entity_ids(connection)
             linking["ingredients"] = build_ingredient_tables(
-                connection, linking["entity_id_check"]["verdict"]
+                connection, linking["entity_id_check"]["verdict"], decisions
             )
             _check_unique(connection, DERIVED_UNIQUE_KEYS)
             for table in DERIVED_TABLES:
@@ -242,6 +260,11 @@ def build_warehouse(
         ],
         "sources_without_runs": sorted(set(LOADERS) - {run.source for run in runs}),
         "source_register": str(registry_path) if registry_path.is_file() else None,
+        "match_decisions": {
+            "path": str(decisions_path),
+            "sha256": sha256_file(decisions_path) if decisions_path.is_file() else None,
+            "rows": len(decisions),
+        },
         "table_record_counts": table_counts,
         "linking": linking,
     }
@@ -267,6 +290,58 @@ def open_warehouse(curated_root: Path = Path("data/curated")) -> duckdb.DuckDBPy
     connection = duckdb.connect(str(database_path), read_only=True)
     _configure(connection)
     return connection
+
+
+REVIEW_QUEUE_COLUMNS = (
+    "target_source",
+    "target_record_id",
+    "ingredient_id",
+    "decision",
+    "note",
+    "target_name",
+    "ingredient_name",
+    "method",
+    "status",
+    "score",
+    "candidate_count",
+    "evidence",
+)
+
+
+def export_review_queue(curated_root: Path, output_path: Path) -> int:
+    """Write the active version's undecided links to a CSV for reviewers.
+
+    Lists ``needs_review`` and ``suggested`` links of records that have no
+    confirmed link yet, with empty ``decision`` and ``note`` columns to fill in.
+    Returns the number of rows written.
+    """
+    with open_warehouse(curated_root) as connection:
+        rows = connection.execute(
+            """
+            SELECT
+                link.target_source, link.target_record_id, link.ingredient_id,
+                '' AS decision, '' AS note,
+                link.target_name, ingredient.name AS ingredient_name,
+                link.method, link.status, link.score, link.candidate_count, link.evidence
+            FROM ingredient_links AS link
+            JOIN ingredients AS ingredient USING (ingredient_id)
+            WHERE link.status IN ('needs_review', 'suggested')
+                AND NOT EXISTS (
+                    SELECT 1 FROM ingredient_links AS other
+                    WHERE other.target_source = link.target_source
+                        AND other.target_record_id = link.target_record_id
+                        AND other.status = 'confirmed'
+                )
+            ORDER BY link.target_source, link.target_record_id,
+                link.status, link.score DESC NULLS FIRST, link.ingredient_id
+            """
+        ).fetchall()
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator="\n")
+    writer.writerow(REVIEW_QUEUE_COLUMNS)
+    writer.writerows(rows)
+    write_bytes_atomically(output_path, buffer.getvalue().encode("utf-8"))
+    return len(rows)
 
 
 def select_source_runs(staged_root: Path, curated_root: Path) -> list[SourceRun]:
@@ -627,17 +702,47 @@ def _read_json(path: Path) -> dict[str, Any]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
-    parser.add_argument("command", choices=["build"], help="build: create and publish a version")
-    parser.add_argument("--staged-root", type=Path, default=Path("data/staged"))
-    parser.add_argument("--curated-root", type=Path, default=Path("data/curated"))
-    parser.add_argument(
+    commands = parser.add_subparsers(dest="command", required=True)
+    build = commands.add_parser("build", help="create and publish a version")
+    build.add_argument("--staged-root", type=Path, default=Path("data/staged"))
+    build.add_argument("--curated-root", type=Path, default=Path("data/curated"))
+    build.add_argument(
         "--registry",
         type=Path,
         default=DEFAULT_REGISTRY,
         help="Source register used for licenses missing from run manifests",
     )
+    build.add_argument("--decisions", type=Path, default=DEFAULT_DECISIONS)
+    queue = commands.add_parser(
+        "review-queue", help="export undecided ingredient links to a CSV for review"
+    )
+    queue.add_argument("--curated-root", type=Path, default=Path("data/curated"))
+    queue.add_argument("--output", type=Path, default=Path("data/curated/review_queue.csv"))
+    record = commands.add_parser(
+        "record-decisions", help="copy a filled-in review queue into the decisions file"
+    )
+    record.add_argument("queue", type=Path, help="review queue CSV with decisions filled in")
+    record.add_argument("--decisions", type=Path, default=DEFAULT_DECISIONS)
     args = parser.parse_args()
-    manifest = build_warehouse(args.staged_root, args.curated_root, args.registry)
+
+    if args.command == "review-queue":
+        count = export_review_queue(args.curated_root, args.output)
+        print(f"Wrote {count} links to review to {args.output}.")
+        print("Fill in decision (accept or reject), then run record-decisions.")
+        return
+    if args.command == "record-decisions":
+        try:
+            counts = merge_decisions(args.queue, args.decisions)
+        except MatchDecisionError as error:
+            raise SystemExit(str(error)) from error
+        print(
+            f"Recorded {counts['added']} new and {counts['replaced']} changed decisions "
+            f"in {args.decisions} ({counts['total']} in total); "
+            f"{counts['skipped']} rows had no decision. Rebuild to apply them."
+        )
+        return
+
+    manifest = build_warehouse(args.staged_root, args.curated_root, args.registry, args.decisions)
     loaded = ", ".join(run["source"] for run in manifest["source_runs"]) or "none"
     print(f"Published warehouse version {manifest['version']} ({loaded}).")
     linking = manifest["linking"]
@@ -646,6 +751,12 @@ def main() -> None:
         f"{linking['molecule_link_status_counts'] or 'none'}."
     )
     print(f"CulinaryDB/FlavorDB entity IDs: {linking['entity_id_check']['verdict']}.")
+    ingredients = linking["ingredients"]
+    print(
+        f"Ingredients: {ingredients['ingredient_count']}; records by outcome: "
+        f"{ingredients['target_records_by_outcome'] or 'none'}; "
+        f"decisions: {ingredients['match_decisions']}."
+    )
     if manifest["sources_without_runs"]:
         print(f"No staged runs for: {', '.join(manifest['sources_without_runs'])}")
     if manifest["source_register"] is None:

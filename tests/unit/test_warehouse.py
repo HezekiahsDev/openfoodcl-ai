@@ -84,7 +84,9 @@ class WarehouseTests(unittest.TestCase):
 
     def _build(self) -> dict:
         registry = Path(__file__).parents[2] / "config" / "data_sources.toml"
-        return build_warehouse(self.staged, self.curated, registry)
+        return build_warehouse(
+            self.staged, self.curated, registry, self.root / "match_decisions.csv"
+        )
 
     def test_loads_every_source_and_publishes_a_version(self) -> None:
         self._stage_all_sources()

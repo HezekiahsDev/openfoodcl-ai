@@ -179,6 +179,10 @@ Static scientific/reference data may be refreshed manually or periodically. Dyna
 - **FR-072:** FlavorDB entities shall be linked by entity ID only when the entity-ID verdict is "consistent", and a shared-ID pair whose names disagree shall stay `needs_review`.
 - **FR-073:** Each build shall load CulinaryDB recipes and their ingredients, keeping one row per recipe and ingredient with the original names used, and shall report recipe ingredients that are missing from the ingredient list.
 - **FR-074:** The build manifest shall count, for each source, the records with a confirmed link, the records needing review and the unmatched records.
+- **FR-075:** Each build shall give records with no exact or shared-ID link up to three `suggested` links to similar ingredient names, with the similarity score and the names compared, and shall never confirm a suggestion without a reviewer's decision.
+- **FR-076:** Reviewers' decisions shall be stored in a versioned file, `config/match_decisions.csv`, one accept or reject per record and ingredient pair. A build shall reject a decisions file with invalid values or repeated pairs.
+- **FR-077:** Each build shall apply the decisions: an accepted link shall be `confirmed`, a rejected link `rejected`, and an accepted pair the build did not propose shall be added as a reviewed link. Decisions that refer to records or ingredients not in the build shall be kept and reported as stale, and the manifest shall record the decisions file's checksum.
+- **FR-078:** The system shall export the active version's undecided links to a CSV review queue, excluding records that already have a confirmed link, and shall merge a filled-in queue into the decisions file without changing it when the queue is invalid.
 
 ## 5. External interface requirements
 
@@ -302,7 +306,7 @@ The MVP is acceptable when:
 
 | Product goal | Requirements |
 |---|---|
-| Trustworthy, traceable data | FR-001–FR-013, FR-028–FR-029, FR-064–FR-074, NFR-001–NFR-004 |
+| Trustworthy, traceable data | FR-001–FR-013, FR-028–FR-029, FR-064–FR-078, NFR-001–NFR-004 |
 | Useful constrained suggestions | FR-014–FR-025 |
 | Understandable and responsible UX | FR-026–FR-036, NFR-007–NFR-009 |
 | Reproducible, refreshable data flow | FR-002–FR-007, NFR-010–NFR-013 |

@@ -33,3 +33,49 @@ def split_synonyms(text: str | None) -> list[str]:
         if name and name not in names:
             names.append(name)
     return names
+
+
+_BRACKETED = re.compile(r"\([^)]*\)|\[[^\]]*\]")
+
+
+def match_key(text: str | None) -> str | None:
+    """Return a looser comparison form of a name, for suggestions only.
+
+    Text in brackets is dropped and each word is reduced to a rough singular,
+    so ``"Chickpeas (garbanzo beans)"`` becomes ``"chickpea"``. The singular
+    rule is crude (``"molasses"`` becomes ``"molasse"``), but it is applied to
+    both names being compared, so only the comparison matters. Never use it to
+    confirm a match.
+    """
+    if text is None:
+        return None
+    name = normalize_name(_BRACKETED.sub(" ", text))
+    if name is None:
+        return None
+    return " ".join(_singular(word) for word in name.split())
+
+
+def leading_match_key(text: str | None) -> str | None:
+    """Return the match key of the part before the first comma outside brackets.
+
+    USDA-style names lead with the food: ``"Chickpeas (garbanzo beans, bengal
+    gram), dry"`` gives ``"chickpea"``. Returns None when there is no comma.
+    """
+    if text is None:
+        return None
+    unbracketed = _BRACKETED.sub(" ", text)
+    if "," not in unbracketed:
+        return None
+    return match_key(unbracketed.split(",", 1)[0])
+
+
+def _singular(word: str) -> str:
+    if len(word) <= 3 or not word.isalpha():
+        return word
+    if word.endswith("ies"):
+        return word[:-3] + "y"
+    if word.endswith(("ches", "shes", "xes", "oes")):
+        return word[:-2]
+    if word.endswith("s") and not word.endswith(("ss", "us", "is")):
+        return word[:-1]
+    return word

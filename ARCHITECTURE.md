@@ -127,6 +127,17 @@ cleaned name: one candidate gives a `confirmed` link, several give one
 but only after the entity-ID check reports "consistent". Recipes and their
 ingredients are carried into `recipes` and `recipe_ingredients`.
 
+Records left without an exact or ID link get up to three `suggested` links,
+ranked by Jaro-Winkler similarity of a looser match key (plurals reduced,
+bracketed text dropped, and for USDA-style names also the part before the
+first comma), or found when an ingredient's name appears as whole words in the
+record's name. `decisions.py` reads reviewers' decisions from
+`config/match_decisions.csv`, which is versioned in git; each build applies
+them, so accepted links become `confirmed` and rejected ones `rejected`, and
+records which decisions file (by checksum) it used. Reviewers work from a CSV
+queue exported from the active version and record it back with
+`record-decisions`.
+
 Additive tags are grouped into six coarse E-number ranges: colorants
 (E100-E199), preservatives (E200-E299), antioxidants/acidity regulators
 (E300-E399), emulsifiers/thickeners (E400-E499), flavor enhancers (E600-E699),

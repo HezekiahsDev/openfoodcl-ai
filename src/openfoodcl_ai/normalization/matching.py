@@ -14,25 +14,53 @@ This module links molecules by shared identifiers, checks whether CulinaryDB
 and FlavorDB use the same entity IDs, and builds the shared ingredient list
 from CulinaryDB with links to the other sources' foods by exact cleaned name.
 For a name link, ``confirmed`` means exactly one ingredient has that name;
-when several do, each candidate is a ``needs_review`` link.
+when several do, each candidate is a ``needs_review`` link. Records with no
+exact match get up to three ``suggested`` links to similar names. Reviewers'
+decisions (``normalization.decisions``) then confirm or reject links: a
+rejected link keeps the status ``rejected``.
 """
 
 from typing import Any
 
 import duckdb
 
-from openfoodcl_ai.normalization.names import normalize_name, split_synonyms
+from openfoodcl_ai.normalization.decisions import COLUMNS as DECISION_COLUMNS
+from openfoodcl_ai.normalization.names import (
+    leading_match_key,
+    match_key,
+    normalize_name,
+    split_synonyms,
+)
 
 # The CulinaryDB and FlavorDB entity IDs are treated as the same identifier
 # only when enough shared IDs exist and nearly all of them name the same thing.
 MIN_ENTITY_OVERLAP = 20
 MIN_ENTITY_AGREEMENT = 0.95
 
+# Name suggestions for records with no exact match: ingredients whose match
+# key is similar (Jaro-Winkler) or appears as whole words in the record's key,
+# such as "egg" in "hen egg". They are ranked by similarity and never
+# confirmed without a reviewer.
+MIN_SUGGESTION_SCORE = 0.9
+MAX_SUGGESTIONS = 3
+
 
 def register_name_functions(connection: duckdb.DuckDBPyConnection) -> None:
-    """Make ``normalize_name`` and ``split_synonyms`` callable from SQL."""
-    connection.create_function("normalize_name", normalize_name, ["VARCHAR"], "VARCHAR")
-    connection.create_function("split_synonyms", split_synonyms, ["VARCHAR"], "VARCHAR[]")
+    """Make the name functions callable from SQL.
+
+    They accept and may return NULL, which DuckDB only allows with
+    ``null_handling="special"``.
+    """
+    functions = {
+        "normalize_name": (normalize_name, "VARCHAR"),
+        "split_synonyms": (split_synonyms, "VARCHAR[]"),
+        "match_key": (match_key, "VARCHAR"),
+        "leading_match_key": (leading_match_key, "VARCHAR"),
+    }
+    for name, (function, return_type) in functions.items():
+        connection.create_function(
+            name, function, ["VARCHAR"], return_type, null_handling="special"
+        )
 
 
 def build_molecule_tables(connection: duckdb.DuckDBPyConnection) -> dict[str, Any]:
@@ -221,13 +249,17 @@ def _matched_on(
 
 
 def build_ingredient_tables(
-    connection: duckdb.DuckDBPyConnection, entity_id_verdict: str
+    connection: duckdb.DuckDBPyConnection,
+    entity_id_verdict: str,
+    decisions: list[dict[str, str]] = (),
 ) -> dict[str, Any]:
     """Create the shared ingredient list, its links and the recipes.
 
-    Creates ``ingredients``, ``ingredient_names``, ``ingredient_links``,
-    ``recipes`` and ``recipe_ingredients``. FlavorDB entities are also linked
-    by entity ID, but only when ``entity_id_verdict`` is ``consistent``.
+    Creates ``ingredients``, ``ingredient_names``, ``ingredient_link_targets``,
+    ``match_decisions``, ``ingredient_links``, ``recipes`` and
+    ``recipe_ingredients``. FlavorDB entities are also linked by entity ID, but
+    only when ``entity_id_verdict`` is ``consistent``. ``decisions`` are
+    reviewers' accept or reject rows, as read by ``decisions.read_decisions``.
     """
     connection.execute(
         """
@@ -313,7 +345,7 @@ def build_ingredient_tables(
     )
     connection.execute(
         """
-        CREATE TABLE ingredient_links AS
+        CREATE TEMP TABLE proposed_links AS
         WITH pairs AS (
             SELECT
                 target.target_source,
@@ -355,19 +387,20 @@ def build_ingredient_tables(
             FROM entity_id_checks AS checks
             WHERE $verdict = 'consistent'
         )
-        SELECT *, CASE WHEN candidate_count = 1 THEN 'confirmed' ELSE 'needs_review' END
-            AS status
+        SELECT *, NULL::DOUBLE AS score,
+            CASE WHEN candidate_count = 1 THEN 'confirmed' ELSE 'needs_review' END AS status
         FROM by_name
         UNION ALL
         SELECT ingredient_id, target_source, target_record_id, target_name, method, evidence,
-            candidate_count,
+            candidate_count, NULL,
             -- The IDs are trusted overall, but a pair whose names differ is still checked.
             CASE WHEN names_agree THEN 'confirmed' ELSE 'needs_review' END
         FROM by_id
-        ORDER BY ALL
         """,
         {"verdict": entity_id_verdict},
     )
+    _suggest_similar_names(connection)
+    _apply_decisions(connection, decisions)
     connection.execute(
         """
         CREATE TABLE recipe_ingredients AS
@@ -401,6 +434,172 @@ def build_ingredient_tables(
     return _summarize_ingredient_links(connection)
 
 
+def _suggest_similar_names(connection: duckdb.DuckDBPyConnection) -> None:
+    """Add ``suggested`` links for records that have no exact or ID link."""
+    connection.execute(
+        """
+        INSERT INTO proposed_links
+        WITH open_records AS (
+            SELECT target_source, target_record_id FROM ingredient_link_targets
+            EXCEPT
+            SELECT target_source, target_record_id FROM proposed_links
+        ),
+        target_keys AS (
+            -- Scientific names are left out: similar Latin names are often
+            -- different species.
+            SELECT target.target_source, target.target_record_id, target.target_name,
+                match_key(target.match_name) AS key, target.target_name_type AS variant
+            FROM ingredient_link_targets AS target
+            JOIN open_records USING (target_source, target_record_id)
+            WHERE target.target_name_type <> 'scientific_name'
+            UNION ALL
+            -- USDA-style names lead with the food: "Peppers, sweet, green, raw".
+            SELECT target.target_source, target.target_record_id, target.target_name,
+                leading_match_key(target.target_name), 'leading part'
+            FROM ingredient_link_targets AS target
+            JOIN open_records USING (target_source, target_record_id)
+            WHERE target.target_name_type = 'name'
+                AND leading_match_key(target.target_name) IS NOT NULL
+        ),
+        ingredient_keys AS (
+            SELECT ingredient_id, name, name_type, match_key(name) AS key
+            FROM ingredient_names
+        ),
+        compared AS (
+            SELECT
+                target.target_source,
+                target.target_record_id,
+                target.target_name,
+                target.variant,
+                target.key AS target_key,
+                names.ingredient_id,
+                names.name,
+                names.name_type,
+                jaro_winkler_similarity(target.key, names.key) AS similarity,
+                length(names.key) >= 3
+                    AND contains(' ' || target.key || ' ', ' ' || names.key || ' ')
+                    AS contains_words
+            FROM target_keys AS target
+            CROSS JOIN ingredient_keys AS names
+            WHERE target.key IS NOT NULL AND names.key IS NOT NULL
+        ),
+        scored AS (
+            SELECT
+                target_source,
+                target_record_id,
+                target_name,
+                ingredient_id,
+                similarity AS score,
+                variant || ' "' || target_key || '" '
+                    || CASE WHEN similarity >= $min_score THEN '~' ELSE 'contains' END
+                    || ' ingredient ' || name_type || ' "' || name || '"' AS reason
+            FROM compared
+            WHERE similarity >= $min_score OR contains_words
+        ),
+        best AS (
+            SELECT target_source, target_record_id, ingredient_id,
+                min(target_name) AS target_name,
+                max(score) AS score,
+                arg_max(reason, score) AS reason
+            FROM scored
+            GROUP BY target_source, target_record_id, ingredient_id
+        ),
+        ranked AS (
+            SELECT *, row_number() OVER (
+                PARTITION BY target_source, target_record_id ORDER BY score DESC, ingredient_id
+            ) AS rank
+            FROM best
+        )
+        SELECT
+            ingredient_id,
+            target_source,
+            target_record_id,
+            target_name,
+            'similar_name' AS method,
+            reason AS evidence,
+            count(*) OVER (PARTITION BY target_source, target_record_id) AS candidate_count,
+            round(score, 4) AS score,
+            'suggested' AS status
+        FROM ranked
+        WHERE rank <= $max_suggestions
+        """,
+        {"min_score": MIN_SUGGESTION_SCORE, "max_suggestions": MAX_SUGGESTIONS},
+    )
+
+
+def _apply_decisions(
+    connection: duckdb.DuckDBPyConnection, decisions: list[dict[str, str]]
+) -> None:
+    """Create ``match_decisions`` and ``ingredient_links`` with decisions applied."""
+    columns = ", ".join(f"{column} VARCHAR" for column in DECISION_COLUMNS)
+    connection.execute(f"CREATE TABLE match_decisions ({columns})")
+    if decisions:
+        placeholders = ", ".join("?" for _ in DECISION_COLUMNS)
+        connection.executemany(
+            f"INSERT INTO match_decisions VALUES ({placeholders})",
+            [[row.get(column) or None for column in DECISION_COLUMNS] for row in decisions],
+        )
+    connection.execute(
+        """
+        CREATE TABLE ingredient_links AS
+        WITH records AS (
+            SELECT target_source, target_record_id, min(target_name) AS target_name
+            FROM ingredient_link_targets
+            GROUP BY ALL
+        ),
+        -- An accepted pair that this build did not propose, such as a match
+        -- no name rule could find, is added as a reviewed link.
+        reviewed AS (
+            SELECT
+                decision.ingredient_id,
+                decision.target_source,
+                decision.target_record_id,
+                records.target_name,
+                'reviewed' AS method,
+                'accepted by a reviewer' AS evidence,
+                NULL::BIGINT AS candidate_count,
+                NULL::DOUBLE AS score,
+                'confirmed' AS status
+            FROM match_decisions AS decision
+            JOIN records USING (target_source, target_record_id)
+            JOIN ingredients USING (ingredient_id)
+            WHERE decision.decision = 'accept'
+                AND NOT EXISTS (
+                    SELECT 1 FROM proposed_links AS proposed
+                    WHERE proposed.target_source = decision.target_source
+                        AND proposed.target_record_id = decision.target_record_id
+                        AND proposed.ingredient_id = decision.ingredient_id
+                )
+        ),
+        links AS (
+            SELECT * FROM proposed_links
+            UNION ALL BY NAME
+            SELECT * FROM reviewed
+        )
+        SELECT
+            links.ingredient_id,
+            links.target_source,
+            links.target_record_id,
+            links.target_name,
+            links.method,
+            links.evidence,
+            links.candidate_count,
+            links.score,
+            decision.decision,
+            CASE decision.decision
+                WHEN 'accept' THEN 'confirmed'
+                WHEN 'reject' THEN 'rejected'
+                ELSE links.status
+            END AS status
+        FROM links
+        LEFT JOIN match_decisions AS decision
+            USING (target_source, target_record_id, ingredient_id)
+        ORDER BY ALL
+        """
+    )
+    connection.execute("DROP TABLE proposed_links")
+
+
 def _summarize_ingredient_links(connection: duckdb.DuckDBPyConnection) -> dict[str, Any]:
     # Each target record counts once, under its best outcome.
     rows = connection.execute(
@@ -414,6 +613,7 @@ def _summarize_ingredient_links(connection: duckdb.DuckDBPyConnection) -> dict[s
                 CASE
                     WHEN bool_or(links.status = 'confirmed') THEN 'confirmed'
                     WHEN bool_or(links.status = 'needs_review') THEN 'needs_review'
+                    WHEN bool_or(links.status = 'suggested') THEN 'suggested'
                     ELSE 'unmatched'
                 END AS outcome
             FROM records
@@ -425,12 +625,26 @@ def _summarize_ingredient_links(connection: duckdb.DuckDBPyConnection) -> dict[s
     ).fetchall()
     records: dict[str, dict[str, int]] = {}
     for target_source, outcome, count in rows:
-        records.setdefault(target_source, {"confirmed": 0, "needs_review": 0, "unmatched": 0})
+        records.setdefault(
+            target_source, {"confirmed": 0, "needs_review": 0, "suggested": 0, "unmatched": 0}
+        )
         records[target_source][outcome] = count
     covered = connection.execute(
         "SELECT target_source, count(DISTINCT ingredient_id) FROM ingredient_links "
         "WHERE status = 'confirmed' GROUP BY ALL ORDER BY ALL"
     ).fetchall()
+    applied = connection.execute(
+        """
+        SELECT count(*) FROM match_decisions AS decision
+        WHERE EXISTS (
+            SELECT 1 FROM ingredient_links AS link
+            WHERE link.target_source = decision.target_source
+                AND link.target_record_id = decision.target_record_id
+                AND link.ingredient_id = decision.ingredient_id
+        )
+        """
+    ).fetchall()[0][0]
+    decisions = count_rows(connection, "match_decisions")
     unknown = connection.execute(
         "SELECT count(*) FROM recipe_ingredients "
         "WHERE ingredient_id NOT IN (SELECT ingredient_id FROM ingredients)"
@@ -440,6 +654,13 @@ def _summarize_ingredient_links(connection: duckdb.DuckDBPyConnection) -> dict[s
         "recipe_count": count_rows(connection, "recipes"),
         "target_records_by_outcome": records,
         "ingredients_with_confirmed_link": dict(covered),
+        # A stale decision names a record or ingredient missing from this build,
+        # for example because its source run is not loaded. It is kept, not lost.
+        "match_decisions": {"applied": applied, "stale": decisions - applied},
+        "suggestion_settings": {
+            "min_score": MIN_SUGGESTION_SCORE,
+            "max_per_record": MAX_SUGGESTIONS,
+        },
         "recipe_ingredients_without_ingredient": unknown,
     }
 

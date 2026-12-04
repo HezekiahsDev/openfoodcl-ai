@@ -378,9 +378,35 @@ USDA foods are linked to it in `ingredient_links` when a cleaned name matches
 exactly: a name that fits one ingredient is `confirmed`, and a name that fits
 several gives one `needs_review` link per candidate. CulinaryDB's recipes are
 in `recipes` and `recipe_ingredients`. The build manifest counts each source's
-records as confirmed, needing review, or unmatched. USDA descriptions such as
-"Peppers, sweet, green, raw" rarely match a name exactly, so most stay
-unmatched until fuzzy suggestions are added.
+records as confirmed, needing review, suggested, or unmatched.
+
+Records with no exact match get up to three `suggested` links. A suggestion
+comes from a similar name or from an ingredient name that appears as whole
+words in the record's name, after plurals and bracketed text are set aside.
+For USDA-style names the leading part counts too: "Chickpeas (garbanzo beans,
+bengal gram), dry" suggests Chickpea. Suggestions are never confirmed without
+a reviewer.
+
+### Reviewing matches
+
+Decisions on uncertain links are kept in `config/match_decisions.csv`, which is
+committed to git so every decision has a history. To review:
+
+```bash
+# 1. Export links that still need a decision
+python -m openfoodcl_ai.storage.warehouse review-queue
+# 2. In data/curated/review_queue.csv, set decision to accept or reject
+#    (leave it blank to skip) and optionally add a note
+# 3. Copy the decisions into config/match_decisions.csv
+python -m openfoodcl_ai.storage.warehouse record-decisions data/curated/review_queue.csv
+# 4. Rebuild to apply them
+python -m openfoodcl_ai.storage.warehouse build
+```
+
+An accepted link becomes `confirmed` and a rejected one `rejected`. Accepting a
+pair the build didn't propose adds it as a `reviewed` link. A decision whose
+record isn't in the current build is kept and counted as stale in the build
+manifest.
 
 [ARCHITECTURE.md](ARCHITECTURE.md) describes the components, data flow and
 design decisions.
@@ -390,7 +416,9 @@ design decisions.
 ```text
 .
 ├── app.py                    # Streamlit product explorer
-├── config/data_sources.toml  # Source URLs, licenses and review status
+├── config/
+│   ├── data_sources.toml     # Source URLs, licenses and review status
+│   └── match_decisions.csv   # Reviewers' accept/reject decisions on matches
 ├── data/                     # raw/, staged/, curated/ (git-ignored)
 ├── docs/
 │   ├── PRD.md                # Product goals and MVP scope
@@ -426,9 +454,9 @@ Commit messages use `feat:`, `fix:` or `chore:` prefixes; see
 1. Review a bounded Open Food Facts sample and its additive-role counts.
 2. Normalize a focused USDA nutrition subset and its units.
 3. Link ingredients across sources, recording how each match was made and
-   keeping uncertain matches reviewable. Molecule links by shared ID and
-   ingredient links by exact name are done; fuzzy suggestions with a review
-   queue are next.
+   keeping uncertain matches reviewable. Molecule links by shared ID,
+   ingredient links by exact name, suggestions and the review workflow are
+   done; a data quality report is next.
 4. Add descriptive analysis by product category and additive role.
 5. Import real FlavorDB downloads, so the warehouse's check can confirm
    whether CulinaryDB and FlavorDB share entity IDs.
