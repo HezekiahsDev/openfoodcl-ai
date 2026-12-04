@@ -36,7 +36,10 @@ Education), SDG 9 (Industry, Innovation and Infrastructure) and SDG 12
 - [What works today](#what-works-today)
 - [Quick start](#quick-start)
 - [Data sources](#data-sources)
+  - [Importer commands](#importer-commands)
 - [How the data flows](#how-the-data-flows)
+  - [Reviewing matches](#reviewing-matches)
+  - [Data quality report](#data-quality-report)
 - [Project layout](#project-layout)
 - [Development](#development)
 - [Roadmap](#roadmap)
@@ -257,9 +260,16 @@ and they will only appear where the evidence supports them.
   - FlavorDB ingredient and flavor-molecule JSON files you download yourself
   - CulinaryDB's 45,772 recipes from 26 cuisines and the ingredients each uses
   - PubChem structures and properties for the molecules in staged FlavorDB data
+- **DuckDB warehouse:** one versioned database built from the latest staged run
+  of every source, with:
+  - a shared ingredient list from CulinaryDB, and its recipes
+  - molecule links by shared ID, and ingredient links by exact name
+  - suggested matches for everything else, settled by reviewers' decisions
+    kept in git
+  - a data quality report for every build
 
-**Not built yet:** linking records across sources, category analytics,
-ingredient suggestions and scheduled refreshes. See the [roadmap](#roadmap).
+**Not built yet:** category analytics, ingredient suggestions for additive
+roles and scheduled refreshes. See the [roadmap](#roadmap).
 
 ## Quick start
 
@@ -408,6 +418,34 @@ pair the build didn't propose adds it as a `reviewed` link. A decision whose
 record isn't in the current build is kept and counted as stale in the build
 manifest.
 
+### Data quality report
+
+Every build writes a quality report next to its manifest
+(`data/curated/warehouse/<version>.quality.json`). To read the active
+version's report:
+
+```bash
+python -m openfoodcl_ai.storage.warehouse quality
+```
+
+It lists:
+
+- **Unmatched records:** FlavorDB, FooDB and USDA records with no link, or only
+  rejected links, with examples.
+- **Missing values:** null or blank values in every key column of the staging
+  tables.
+- **Invalid values:** rule checks such as negative nutrient or content amounts,
+  minimums above maximums, IDs of zero or less, PubChem records without a title,
+  and recipes or contents that refer to records that aren't there.
+- **Repeated keys:** keys that repeat without stopping the build, such as a
+  USDA food found by two searches.
+
+Each finding has a count and a few example keys. The report describes problems
+and changes no values. Only a repeated unique key (such as a CulinaryDB recipe
+ID) stops a build. For the CulinaryDB release, the report shows 23 recipes
+with no ingredients, 37,714 recipe and ingredient pairs listed more than once,
+and 49 names shared by more than one ingredient.
+
 [ARCHITECTURE.md](ARCHITECTURE.md) describes the components, data flow and
 design decisions.
 
@@ -455,8 +493,8 @@ Commit messages use `feat:`, `fix:` or `chore:` prefixes; see
 2. Normalize a focused USDA nutrition subset and its units.
 3. Link ingredients across sources, recording how each match was made and
    keeping uncertain matches reviewable. Molecule links by shared ID,
-   ingredient links by exact name, suggestions and the review workflow are
-   done; a data quality report is next.
+   ingredient links by exact name, suggestions, the review workflow and the
+   data quality report are done.
 4. Add descriptive analysis by product category and additive role.
 5. Import real FlavorDB downloads, so the warehouse's check can confirm
    whether CulinaryDB and FlavorDB share entity IDs.

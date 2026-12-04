@@ -11,6 +11,7 @@ the full record is kept in a ``record`` JSON column. After loading, the build
 links molecules across sources by shared IDs and checks whether CulinaryDB and
 FlavorDB share entity IDs, then builds the shared ingredient list, its links
 to other sources by name, and the recipes (see ``normalization.matching``).
+Each version also gets a data quality report (see ``storage.quality``).
 """
 
 import argparse
@@ -45,6 +46,7 @@ from openfoodcl_ai.normalization.matching import (
     count_rows,
     register_name_functions,
 )
+from openfoodcl_ai.storage.quality import build_quality_report
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -235,12 +237,18 @@ def build_warehouse(
             _check_unique(connection, DERIVED_UNIQUE_KEYS)
             for table in DERIVED_TABLES:
                 table_counts[table] = count_rows(connection, table)
+            quality = build_quality_report(connection, TABLES)
         finally:
             connection.close()
         temporary_path.replace(database_path)
     except (duckdb.Error, WarehouseError):
         temporary_path.unlink(missing_ok=True)
         raise
+
+    quality_path = warehouse_root / f"{version}.quality.json"
+    write_json_atomically(
+        quality_path, {"version": version, "built_at": built_at.isoformat(), **quality}
+    )
 
     manifest: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
@@ -267,6 +275,10 @@ def build_warehouse(
         },
         "table_record_counts": table_counts,
         "linking": linking,
+        "quality_report": {
+            "path": str(quality_path.relative_to(curated_root)),
+            "summary": quality["summary"],
+        },
     }
     write_json_atomically(warehouse_root / f"{version}.manifest.json", manifest)
     # Switch the active version last, so readers never see a half-built file.
@@ -342,6 +354,53 @@ def export_review_queue(curated_root: Path, output_path: Path) -> int:
     writer.writerows(rows)
     write_bytes_atomically(output_path, buffer.getvalue().encode("utf-8"))
     return len(rows)
+
+
+def read_quality_report(curated_root: Path = Path("data/curated")) -> dict[str, Any]:
+    """Return the active version's quality report."""
+    pointer_path = curated_root / POINTER_FILE
+    try:
+        version = json.loads(pointer_path.read_text(encoding="utf-8"))["version"]
+        report_path = curated_root / WAREHOUSE_DIR / f"{version}.quality.json"
+        return json.loads(report_path.read_text(encoding="utf-8"))
+    except (OSError, KeyError, TypeError, json.JSONDecodeError) as error:
+        raise WarehouseError(f"No quality report for the active version in {curated_root}.") from error
+
+
+def format_quality_report(report: dict[str, Any]) -> str:
+    """Summarize a quality report as plain text: only what needs attention."""
+    lines = [f"Quality report for warehouse version {report['version']}"]
+    targets = report["unmatched"]["ingredient_link_targets"]
+    lines.append("Unmatched records (no link, or only rejected links):")
+    for source, entry in targets.items():
+        lines.append(f"  {source}: {entry['unmatched']} of {entry['records']}")
+    if not targets:
+        lines.append("  no records from FlavorDB, FooDB or USDA")
+    lines.append(
+        "Ingredients without a confirmed link: "
+        f"{report['unmatched']['ingredients_without_confirmed_link']}"
+    )
+    failing = [check for check in report["invalid_values"] if check["count"]]
+    lines.append(f"Invalid values: {len(failing)} checks failing")
+    for check in failing:
+        examples = ", ".join(check["examples"])
+        lines.append(f"  {check['description']}: {check['count']} (e.g. {examples})")
+    repeated = [entry for entry in report["repeated_keys"] if entry["keys_repeated"]]
+    lines.append(f"Repeated keys: {len(repeated)} tables")
+    for entry in repeated:
+        lines.append(
+            f"  {entry['table']} ({', '.join(entry['key'])}): {entry['keys_repeated']} keys, "
+            f"{entry['extra_rows']} extra rows"
+        )
+    missing = [
+        f"  {table}.{column}: {counts['missing']} of {entry['rows']} ({counts['rate']:.1%})"
+        for table, entry in report["missing_values"].items()
+        for column, counts in entry["columns"].items()
+        if counts["missing"]
+    ]
+    lines.append(f"Missing values: {len(missing)} columns")
+    lines.extend(missing)
+    return "\n".join(lines)
 
 
 def select_source_runs(staged_root: Path, curated_root: Path) -> list[SourceRun]:
@@ -723,7 +782,16 @@ def main() -> None:
     )
     record.add_argument("queue", type=Path, help="review queue CSV with decisions filled in")
     record.add_argument("--decisions", type=Path, default=DEFAULT_DECISIONS)
+    quality = commands.add_parser("quality", help="show the active version's quality report")
+    quality.add_argument("--curated-root", type=Path, default=Path("data/curated"))
     args = parser.parse_args()
+
+    if args.command == "quality":
+        try:
+            print(format_quality_report(read_quality_report(args.curated_root)))
+        except WarehouseError as error:
+            raise SystemExit(str(error)) from error
+        return
 
     if args.command == "review-queue":
         count = export_review_queue(args.curated_root, args.output)
@@ -756,6 +824,14 @@ def main() -> None:
         f"Ingredients: {ingredients['ingredient_count']}; records by outcome: "
         f"{ingredients['target_records_by_outcome'] or 'none'}; "
         f"decisions: {ingredients['match_decisions']}."
+    )
+    summary = manifest["quality_report"]["summary"]
+    print(
+        f"Quality: {summary['unmatched_records']} unmatched records, "
+        f"{summary['invalid_values']} invalid values in "
+        f"{summary['invalid_value_checks_failing']} checks, "
+        f"{summary['repeated_keys']} repeated keys. "
+        f"Details: python -m openfoodcl_ai.storage.warehouse quality"
     )
     if manifest["sources_without_runs"]:
         print(f"No staged runs for: {', '.join(manifest['sources_without_runs'])}")

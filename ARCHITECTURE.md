@@ -138,6 +138,14 @@ records which decisions file (by checksum) it used. Reviewers work from a CSV
 queue exported from the active version and record it back with
 `record-decisions`.
 
+`storage/quality.py` writes a quality report for every warehouse version
+(`<version>.quality.json`): unmatched records per source, missing values in
+each staging table's key columns, rule-based invalid-value checks and repeated
+keys, each with a count and example keys. The report changes no data and
+doesn't stop a build; only the unique-key checks in the builder do. The build
+manifest carries the report's summary, and the `quality` command prints the
+active version's report.
+
 Additive tags are grouped into six coarse E-number ranges: colorants
 (E100-E199), preservatives (E200-E299), antioxidants/acidity regulators
 (E300-E399), emulsifiers/thickeners (E400-E499), flavor enhancers (E600-E699),

@@ -183,6 +183,8 @@ Static scientific/reference data may be refreshed manually or periodically. Dyna
 - **FR-076:** Reviewers' decisions shall be stored in a versioned file, `config/match_decisions.csv`, one accept or reject per record and ingredient pair. A build shall reject a decisions file with invalid values or repeated pairs.
 - **FR-077:** Each build shall apply the decisions: an accepted link shall be `confirmed`, a rejected link `rejected`, and an accepted pair the build did not propose shall be added as a reviewed link. Decisions that refer to records or ingredients not in the build shall be kept and reported as stale, and the manifest shall record the decisions file's checksum.
 - **FR-078:** The system shall export the active version's undecided links to a CSV review queue, excluding records that already have a confirmed link, and shall merge a filled-in queue into the decisions file without changing it when the queue is invalid.
+- **FR-079:** Each warehouse build shall write a quality report (FR-012) next to its manifest, giving for each finding a count and example keys: unmatched FlavorDB, FooDB and USDA records per source; missing (null or blank) values in each staging table's key columns; invalid values from rule checks (out-of-range or non-positive identifiers, negative or non-numeric amounts, minimums above maximums, PubChem compounds without a title or valid molecular weight, references to missing recipes, foods or ingredients, recipes without ingredients, names with nothing left after cleaning); and keys that repeat without stopping the build.
+- **FR-080:** The quality report shall not change any value or stop a build; the build manifest shall carry its summary, and the system shall print the active version's report on request.
 
 ## 5. External interface requirements
 
@@ -306,7 +308,7 @@ The MVP is acceptable when:
 
 | Product goal | Requirements |
 |---|---|
-| Trustworthy, traceable data | FR-001–FR-013, FR-028–FR-029, FR-064–FR-078, NFR-001–NFR-004 |
+| Trustworthy, traceable data | FR-001–FR-013, FR-028–FR-029, FR-064–FR-080, NFR-001–NFR-004 |
 | Useful constrained suggestions | FR-014–FR-025 |
 | Understandable and responsible UX | FR-026–FR-036, NFR-007–NFR-009 |
 | Reproducible, refreshable data flow | FR-002–FR-007, NFR-010–NFR-013 |
