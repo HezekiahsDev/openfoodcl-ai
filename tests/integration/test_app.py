@@ -57,13 +57,17 @@ class AppTests(unittest.TestCase):
     def _product_codes(self, app: AppTest) -> list[str]:
         return [url.rsplit("/", 1)[1] for url in app.dataframe[-1].value["Product data"]]
 
-    def test_filters_by_role(self) -> None:
+    def test_shows_analysis_and_filters_by_category_and_role(self) -> None:
         app = AppTest.from_file(str(APP), default_timeout=60).run()
         self.assertFalse(app.exception)
+        self.assertIn("Additive roles by category", [header.value for header in app.subheader])
         self.assertEqual(self._product_codes(app), ["1", "2", "3"])
 
-        app.selectbox[0].select("Preservatives (E200-E299)").run()
+        app.selectbox[1].select("Preservatives (E200-E299)").run()
         self.assertEqual(self._product_codes(app), ["1", "2"])
+
+        app.selectbox[0].select("Snacks").run()
+        self.assertEqual(self._product_codes(app), ["1"])
 
 
 if __name__ == "__main__":

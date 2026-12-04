@@ -177,6 +177,16 @@ coverage, available nutrient distributions, and ingredient-pairing counts.
 Analytics should disclose coverage and avoid implying causal or clinical
 conclusions.
 
+`category_roles.py` describes the Open Food Facts sample by category and
+additive role. Each category, plus an "all" group that counts each product
+once, gets the share of products with each role and a 95% Wilson interval.
+Products with neither additive tags nor an ingredient list have unknown
+additives and are left out of the shares. Each group also gets its coverage
+and an evidence level (`complete`, `partial` or `limited`), and the report
+lists the most common tags in each role and outside the six roles. It works on
+the same product records the app loads, so it needs no warehouse build;
+`ui/analysis.py` turns it into display rows.
+
 ### 4.5 Recommendation — `src/openfoodcl_ai/recommendation/`
 
 The intended role-based recommendation flow:

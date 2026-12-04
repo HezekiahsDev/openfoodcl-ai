@@ -128,6 +128,10 @@ Static scientific/reference data may be refreshed manually or periodically. Dyna
 - **FR-042:** Users shall be able to filter the imported product sample by matched category and additive-role proxy.
 - **FR-043:** Products returned by multiple category queries shall be deduplicated by source product identifier while retaining all matched query categories.
 - **FR-044:** The importer shall use documented category filters, request only required fields, cap page size, and respect source API rate limits.
+- **FR-081:** The system shall report, for each matched category and for all categories with each product counted once, the share of products containing each additive role, with the counts and a 95% confidence interval.
+- **FR-082:** Products with neither additive tags nor an ingredient list shall be reported as having unknown additive data and left out of role shares, not counted as having no additives.
+- **FR-083:** Each category shall be given its additive data coverage and an evidence level: `complete` (every product has additive data, at least 30 products), `partial` (at least 80% do) or `limited` (otherwise).
+- **FR-084:** The analysis shall list the most common additive tags in each role and outside the six roles, and shall be labelled as descriptive of the imported sample only, with no health or causal claims.
 
 ### 4.8 USDA FoodData Central ingestion
 
@@ -310,6 +314,6 @@ The MVP is acceptable when:
 |---|---|
 | Trustworthy, traceable data | FR-001–FR-013, FR-028–FR-029, FR-064–FR-080, NFR-001–NFR-004 |
 | Useful constrained suggestions | FR-014–FR-025 |
-| Understandable and responsible UX | FR-026–FR-036, NFR-007–NFR-009 |
+| Understandable and responsible UX | FR-026–FR-036, FR-081–FR-084, NFR-007–NFR-009 |
 | Reproducible, refreshable data flow | FR-002–FR-007, NFR-010–NFR-013 |
 | Local-first and privacy-conscious operation | NFR-014–NFR-016 |

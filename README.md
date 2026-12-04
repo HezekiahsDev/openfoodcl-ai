@@ -40,6 +40,7 @@ Education), SDG 9 (Industry, Innovation and Infrastructure) and SDG 12
 - [How the data flows](#how-the-data-flows)
   - [Reviewing matches](#reviewing-matches)
   - [Data quality report](#data-quality-report)
+  - [Category and additive-role analysis](#category-and-additive-role-analysis)
 - [Project layout](#project-layout)
 - [Development](#development)
 - [Roadmap](#roadmap)
@@ -244,8 +245,12 @@ and they will only appear where the evidence supports them.
 ## What works today
 
 - **Product explorer:** a Streamlit app for browsing imported products, filtering
-  them by additive role, and seeing NOVA group, sodium, ingredients and
-  additive tags, with a link back to each source record.
+  them by category and additive role, and seeing NOVA group, sodium,
+  ingredients and additive tags, with a link back to each source record.
+- **Category and additive-role analysis:** how often each role appears in each
+  category of the sample, with 95% intervals, data coverage, an evidence level
+  per category, and the most common tags in each role. It is in the app and
+  on the command line.
 - **Open Food Facts import:** a bounded, rate-limited sample of ultra-processed
   (NOVA group 4) products from six food categories, published as versioned
   local snapshots.
@@ -268,8 +273,8 @@ and they will only appear where the evidence supports them.
     kept in git
   - a data quality report for every build
 
-**Not built yet:** category analytics, ingredient suggestions for additive
-roles and scheduled refreshes. See the [roadmap](#roadmap).
+**Not built yet:** ingredient suggestions for additive roles and scheduled
+refreshes. See the [roadmap](#roadmap).
 
 ## Quick start
 
@@ -446,6 +451,32 @@ ID) stops a build. For the CulinaryDB release, the report shows 23 recipes
 with no ingredients, 37,714 recipe and ingredient pairs listed more than once,
 and 49 names shared by more than one ingredient.
 
+### Category and additive-role analysis
+
+The app's "Additive roles by category" section, and this command, describe the
+active Open Food Facts snapshot:
+
+```bash
+python -m openfoodcl_ai.analytics.category_roles [--output report.json]
+```
+
+For each category, and for all categories with each product counted once:
+
+- **Share of products with each role:** for example "32% (25%–42%), 37 of
+  114". The range is a 95% Wilson interval, which stays honest for small
+  samples.
+- **Coverage:** a product with neither additive tags nor an ingredient list has
+  unknown additives, so it is left out of the shares instead of being counted
+  as additive-free.
+- **Evidence level:** `complete` when every product has additive data and there
+  are at least 30; `partial` when at least 80% do; otherwise `limited`.
+- **Tags:** the most common additive tags in each role, and those outside the
+  six roles (such as E500 raising agents or E1422 modified starch).
+
+This is descriptive only. The sample is small, limited to NOVA group 4, and
+not representative of any category; a share says nothing about health effects
+or why an additive is used.
+
 [ARCHITECTURE.md](ARCHITECTURE.md) describes the components, data flow and
 design decisions.
 
@@ -468,7 +499,7 @@ design decisions.
 │   ├── ingestion/            # One importer per source
 │   ├── normalization/        # Product cleaning and additive roles
 │   ├── storage/              # Curated snapshots and the DuckDB warehouse
-│   ├── analytics/            # Planned: category and role metrics
+│   ├── analytics/            # Category and additive-role analysis
 │   ├── recommendation/       # Planned: ingredient suggestions
 │   └── ui/                   # Reusable Streamlit components
 └── tests/                    # Unit and integration tests with synthetic fixtures
@@ -495,7 +526,9 @@ Commit messages use `feat:`, `fix:` or `chore:` prefixes; see
    keeping uncertain matches reviewable. Molecule links by shared ID,
    ingredient links by exact name, suggestions, the review workflow and the
    data quality report are done.
-4. Add descriptive analysis by product category and additive role.
+4. Add descriptive analysis by product category and additive role. Done: it
+   runs on the imported sample; run it on a larger sample before drawing
+   comparisons.
 5. Import real FlavorDB downloads, so the warehouse's check can confirm
    whether CulinaryDB and FlavorDB share entity IDs.
 6. Build a reviewed catalogue of candidate ingredients for each role.

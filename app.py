@@ -1,7 +1,15 @@
 import streamlit as st
 
+from openfoodcl_ai.analytics.category_roles import analyze
+from openfoodcl_ai.ingestion.open_food_facts import DEFAULT_CATEGORIES
 from openfoodcl_ai.normalization.additives import FUNCTIONAL_ROLE_LABELS
 from openfoodcl_ai.storage.products import CuratedDataError, load_latest_products
+from openfoodcl_ai.ui.analysis import (
+    category_label,
+    evidence_rows,
+    role_share_rows,
+    top_tag_rows,
+)
 
 st.set_page_config(page_title="OpenFoodCL AI", layout="wide")
 
@@ -22,7 +30,7 @@ st.warning(
     "validation. Do not treat this explorer as food-safety guidance."
 )
 
-st.subheader("Imported products")
+st.subheader("Imported sample")
 
 try:
     products, manifest = load_latest_products()
@@ -46,22 +54,52 @@ st.caption(
     "Sodium is shown in mg per 100 g when reported by the source."
 )
 
+st.subheader("Additive roles by category")
+st.caption(
+    "Descriptive counts for this imported sample only. The sample is small, "
+    "limited to NOVA group 4 products, and not representative of each category. "
+    "A share says how many sampled products list an additive in that E-number "
+    "range; it says nothing about health effects or why the additive is used. "
+    "Products with neither additive tags nor an ingredient list are left out of "
+    "the shares, because their additives are unknown. Ranges in brackets are "
+    "95% intervals."
+)
+report = analyze(products, DEFAULT_CATEGORIES)
+st.dataframe(evidence_rows(report), hide_index=True)
+st.dataframe(role_share_rows(report), hide_index=True)
+with st.expander("Most common additive tags in each role"):
+    st.dataframe(top_tag_rows(report), hide_index=True)
+
+st.subheader("Products")
+
+category_options = {"All categories": None}
+category_options.update(
+    {
+        category_label(summary.category): summary.category
+        for summary in report.categories[1:]
+    }
+)
+filter_columns = st.columns(2)
+selected_category = category_options[
+    filter_columns[0].selectbox("Filter by category", category_options)
+]
 # Shown label -> role key (FUNCTIONAL_ROLE_LABELS maps the other way).
 role_filter_labels = {
     "All roles": None,
     **{label: role for role, label in FUNCTIONAL_ROLE_LABELS.items()},
 }
-selected_role_label = st.selectbox("Filter by additive role", role_filter_labels)
-selected_role = role_filter_labels[selected_role_label]
-visible_products = (
-    products
-    if selected_role is None
-    else [
-        product
-        for product in products
-        if product.functional_role_counts.get(selected_role, 0) > 0
-    ]
+selected_role_label = filter_columns[1].selectbox(
+    "Filter by additive role", role_filter_labels
 )
+selected_role = role_filter_labels[selected_role_label]
+visible_products = [
+    product
+    for product in products
+    if (selected_category is None or selected_category in product.target_categories)
+    and (
+        selected_role is None or product.functional_role_counts.get(selected_role, 0) > 0
+    )
+]
 
 rows = [
     {

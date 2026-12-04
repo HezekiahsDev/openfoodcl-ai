@@ -21,14 +21,18 @@ def classify_additive_tags(tags: Iterable[str]) -> dict[str, int]:
     """Count coarse E-number ranges without inferring synthetic origin or safety."""
     counts = dict.fromkeys(FUNCTIONAL_ROLE_LABELS, 0)
     for tag in set(tags):
-        match = _E_NUMBER_PATTERN.search(tag.lower())
-        if match is None:
-            continue
-        code = int(match.group(1))
-        role = _role_for_e_number(code)
+        role = role_for_tag(tag)
         if role is not None:
             counts[role] += 1
     return counts
+
+
+def role_for_tag(tag: str) -> str | None:
+    """Return the role range an additive tag's E-number falls in, if any."""
+    match = _E_NUMBER_PATTERN.search(tag.lower())
+    if match is None:
+        return None
+    return _role_for_e_number(int(match.group(1)))
 
 
 def _role_for_e_number(code: int) -> str | None:
