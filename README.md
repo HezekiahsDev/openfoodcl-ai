@@ -352,6 +352,17 @@ fully written, so a failed refresh leaves the last good version in place.
 Missing values stay missing: they are never turned into zeros. All three data
 folders are git-ignored.
 
+To combine sources, build the curated DuckDB warehouse from the latest staged
+run of each source:
+
+```bash
+python -m openfoodcl_ai.storage.warehouse build
+```
+
+It writes a versioned database to `data/curated/warehouse/` and switches to it
+only after its checks pass. DuckDB needs no database server. Query it
+read-only with `open_warehouse()` from `openfoodcl_ai.storage.warehouse`.
+
 [ARCHITECTURE.md](ARCHITECTURE.md) describes the components, data flow and
 design decisions.
 
@@ -371,7 +382,7 @@ design decisions.
 ├── src/openfoodcl_ai/
 │   ├── ingestion/            # One importer per source
 │   ├── normalization/        # Product cleaning and additive roles
-│   ├── storage/              # Loading curated snapshots
+│   ├── storage/              # Curated snapshots and the DuckDB warehouse
 │   ├── analytics/            # Planned: category and role metrics
 │   ├── recommendation/       # Planned: ingredient suggestions
 │   └── ui/                   # Reusable Streamlit components

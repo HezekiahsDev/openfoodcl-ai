@@ -117,9 +117,13 @@ establish that an additive is synthetic, unsafe, or used for one exact function.
 
 ### 4.3 Storage — `src/openfoodcl_ai/storage/`
 
-The initial bounded product dataset uses versioned JSON files for transparent
-inspection and simple local operation. Parquet and DuckDB remain options if
-later data volume or analytical needs justify them. Storage is divided into:
+The bounded product dataset uses versioned JSON files for transparent
+inspection and simple local operation. Cross-source work uses a curated DuckDB
+warehouse (`storage/warehouse.py`): each build loads the latest successful
+staged run of every source into one versioned DuckDB file, records which runs
+and licenses it used in a `source_runs` table, checks unique keys, and only
+then switches the `warehouse_latest.json` pointer. DuckDB runs inside the
+Python process, so there is no database server. Storage is divided into:
 
 - **Raw:** retained source snapshots, unchanged where permitted.
 - **Staged:** parsed source records after schema checks.
@@ -235,7 +239,7 @@ they are not MVP requirements.
 | Topic                  | Current direction                         | To resolve                                                                       |
 | ---------------------- | ----------------------------------------- | -------------------------------------------------------------------------------- |
 | Application UI         | Streamlit                                 | Reassess only if measured UX or traffic needs demand it                          |
-| Local analytics        | Versioned JSON for the first sample       | Evaluate Parquet/DuckDB if data volume or query needs grow                       |
+| Local analytics        | Versioned JSON for products; DuckDB warehouse for cross-source data | Move the app to the warehouse when category and role analysis needs it |
 | Initial dynamic source | Open Food Facts category search           | Verify category coverage and migrate from deprecated v2 search when supported    |
 | Nutrition reference    | USDA FoodData Central                     | Add FDC ID matching and curated nutrient normalization after review              |
 | Flavor/pairing data    | Optional                                  | Verify source coverage, license, attribution, and reuse rights                   |

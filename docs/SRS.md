@@ -163,6 +163,12 @@ Static scientific/reference data may be refreshed manually or periodically. Dyna
 - **FR-062:** The lookup shall send at most one request per second, record PubChem's throttling header for every request, back off when PubChem reports heavy load, retry HTTP 503 a bounded number of times, and stop when PubChem reports the client over its limit.
 - **FR-063:** The lookup shall preserve raw responses, stage each CID with its properties as returned, its PubChem record link and its FlavorDB context, and report missing CIDs and title–name mismatches in the manifest without treating a missing CID as an error.
 
+### 4.13 Curated warehouse
+
+- **FR-064:** The warehouse builder shall load the latest staged run of each source whose manifest reports `validation_status: passed`, record each run's source, run ID and license in the warehouse, and create every staging table even when a source has no run.
+- **FR-065:** The builder shall take a run's license from its manifest, or from the source register when the manifest has none, and shall report when the source register cannot be found.
+- **FR-066:** The builder shall check unique keys before publishing, publish a new version only after its database file is complete, and leave the active version unchanged when a build fails.
+
 ## 5. External interface requirements
 
 ### 5.1 User interface
