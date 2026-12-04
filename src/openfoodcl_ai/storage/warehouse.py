@@ -7,8 +7,9 @@ active version unchanged.
 
 Staging tables (``stg_*``) hold the staged records with a few typed key
 columns for joining. Where a source record has more fields than those columns,
-the full record is kept in a ``record`` JSON column. Linking records across
-sources happens in later layers; this module does not match anything.
+the full record is kept in a ``record`` JSON column. After loading, the build
+links molecules across sources by shared IDs and checks whether CulinaryDB and
+FlavorDB share entity IDs (see ``normalization.matching``).
 """
 
 import argparse
@@ -24,6 +25,11 @@ from typing import Any
 import duckdb
 
 from openfoodcl_ai.ingestion._io import sha256_file, write_json_atomically
+from openfoodcl_ai.normalization.matching import (
+    build_molecule_tables,
+    check_entity_ids,
+    count_rows,
+)
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -125,6 +131,9 @@ TABLES: dict[str, dict[str, str]] = {
     },
 }
 
+# Tables made by linking staged records across sources (normalization.matching).
+LINK_TABLES = ("molecules", "molecule_links", "entity_id_checks")
+
 # Tables whose key must be unique for the build to publish.
 UNIQUE_KEYS = {
     "stg_off_products": "product_code",
@@ -179,6 +188,10 @@ def build_warehouse(
             _create_tables(connection, rows)
             _create_source_runs(connection, runs, licenses, built_at)
             table_counts = _check_tables(connection)
+            linking = build_molecule_tables(connection)
+            linking["entity_id_check"] = check_entity_ids(connection)
+            for table in LINK_TABLES:
+                table_counts[table] = count_rows(connection, table)
         finally:
             connection.close()
         temporary_path.replace(database_path)
@@ -205,6 +218,7 @@ def build_warehouse(
         "sources_without_runs": sorted(set(LOADERS) - {run.source for run in runs}),
         "source_register": str(registry_path) if registry_path.is_file() else None,
         "table_record_counts": table_counts,
+        "linking": linking,
     }
     write_json_atomically(warehouse_root / f"{version}.manifest.json", manifest)
     # Switch the active version last, so readers never see a half-built file.
@@ -537,7 +551,7 @@ def _check_tables(connection: duckdb.DuckDBPyConnection) -> dict[str, int]:
             values = ", ".join(str(row[0]) for row in duplicates)
             raise WarehouseError(f"{table} repeats {key}: {values}.")
     return {
-        table: connection.execute(f'SELECT count(*) FROM "{table}"').fetchone()[0]
+        table: count_rows(connection, table)
         for table in [*TABLES, "source_runs"]
     }
 
@@ -597,6 +611,12 @@ def main() -> None:
     manifest = build_warehouse(args.staged_root, args.curated_root, args.registry)
     loaded = ", ".join(run["source"] for run in manifest["source_runs"]) or "none"
     print(f"Published warehouse version {manifest['version']} ({loaded}).")
+    linking = manifest["linking"]
+    print(
+        f"Molecules: {linking['molecule_count']}; links by status: "
+        f"{linking['molecule_link_status_counts'] or 'none'}."
+    )
+    print(f"CulinaryDB/FlavorDB entity IDs: {linking['entity_id_check']['verdict']}.")
     if manifest["sources_without_runs"]:
         print(f"No staged runs for: {', '.join(manifest['sources_without_runs'])}")
     if manifest["source_register"] is None:

@@ -169,6 +169,12 @@ Static scientific/reference data may be refreshed manually or periodically. Dyna
 - **FR-065:** The builder shall take a run's license from its manifest, or from the source register when the manifest has none, and shall report when the source register cannot be found.
 - **FR-066:** The builder shall check unique keys before publishing, publish a new version only after its database file is complete, and leave the active version unchanged when a build fails.
 
+### 4.14 Cross-source linking
+
+- **FR-067:** Each warehouse build shall link FlavorDB molecules to PubChem compounds and FooDB compounds by shared identifier, recording for each link its method, evidence, both source names and a status: `confirmed`, `needs_review` (identifiers match but names disagree), `not_looked_up`, `not_found_in_target` or `not_staged`.
+- **FR-068:** A link whose identifiers match but whose names disagree shall not be treated as confirmed.
+- **FR-069:** Each build shall compare names wherever CulinaryDB and FlavorDB use the same entity ID and report a verdict; the IDs shall be treated as the same only when at least 20 shared IDs exist and at least 95% of them name the same ingredient by name or synonym.
+
 ## 5. External interface requirements
 
 ### 5.1 User interface

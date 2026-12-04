@@ -363,6 +363,13 @@ It writes a versioned database to `data/curated/warehouse/` and switches to it
 only after its checks pass. DuckDB needs no database server. Query it
 read-only with `open_warehouse()` from `openfoodcl_ai.storage.warehouse`.
 
+Each build also links records across sources. Flavor molecules are linked to
+PubChem and FooDB by shared IDs in the `molecules` and `molecule_links` tables;
+a link whose IDs match but whose names disagree is marked `needs_review`, not
+confirmed. The build also checks whether CulinaryDB and FlavorDB use the same
+entity IDs and reports a verdict, which stays "unconfirmed" until real FlavorDB
+files have been imported.
+
 [ARCHITECTURE.md](ARCHITECTURE.md) describes the components, data flow and
 design decisions.
 
@@ -407,10 +414,11 @@ Commit messages use `feat:`, `fix:` or `chore:` prefixes; see
 1. Review a bounded Open Food Facts sample and its additive-role counts.
 2. Normalize a focused USDA nutrition subset and its units.
 3. Link ingredients across sources, recording how each match was made and
-   keeping uncertain matches reviewable.
+   keeping uncertain matches reviewable. Molecule links by shared ID are done;
+   ingredient matching by name is next.
 4. Add descriptive analysis by product category and additive role.
-5. Check whether CulinaryDB and FlavorDB share entity IDs, using real
-   FlavorDB downloads and their PubChem properties.
+5. Import real FlavorDB downloads, so the warehouse's check can confirm
+   whether CulinaryDB and FlavorDB share entity IDs.
 6. Build a reviewed catalogue of candidate ingredients for each role.
 7. Suggest ingredients only where a role has enough evidence. Preservation
    stays discovery-only, with no shelf-life guidance.

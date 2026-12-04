@@ -240,7 +240,10 @@ seeing how recipes use additives alongside whole ingredients.
 CulinaryDB's page says its aliased ingredient names come "from FlavorDB or
 Compound Ingredient", but it doesn't say that its entity IDs equal FlavorDB's.
 Staged records therefore make no FlavorDB link, and the manifest marks the
-equivalence as unconfirmed until it is checked against FlavorDB exports.
+equivalence as unconfirmed until it is checked against FlavorDB exports. The
+warehouse build runs that check automatically: once FlavorDB entity files are
+staged, it compares the names behind every shared ID and reports whether the
+IDs can be treated as the same.
 CulinaryDB is licensed CC BY-NC-SA 3.0: non-commercial use only, with
 attribution, and adaptations shared under the same license.
 

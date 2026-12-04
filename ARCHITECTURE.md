@@ -109,6 +109,15 @@ normalizes ingredient names and nutrient units, preserves original values,
 records entity-match status, and produces quality reports. Ambiguous matches
 remain reviewable; they are not silently promoted to confirmed matches.
 
+`names.py` gives the comparison form of a name (case, accents, separators and
+punctuation removed) without replacing the source's own name. `matching.py`
+runs inside each warehouse build: it links FlavorDB molecules to PubChem and
+FooDB compounds by shared ID, giving each link a method, evidence and status
+(`confirmed`, `needs_review` when IDs match but names don't, `not_looked_up`,
+`not_found_in_target` or `not_staged`), and compares names wherever CulinaryDB
+and FlavorDB share an entity ID. Their IDs count as the same only when at least
+20 shared IDs exist and at least 95% of them name the same ingredient.
+
 Additive tags are grouped into six coarse E-number ranges: colorants
 (E100-E199), preservatives (E200-E299), antioxidants/acidity regulators
 (E300-E399), emulsifiers/thickeners (E400-E499), flavor enhancers (E600-E699),
