@@ -118,6 +118,15 @@ FooDB compounds by shared ID, giving each link a method, evidence and status
 and FlavorDB share an entity ID. Their IDs count as the same only when at least
 20 shared IDs exist and at least 95% of them name the same ingredient.
 
+`matching.py` also builds the shared ingredient list from CulinaryDB, whose
+ingredients and compound ingredients get stable IDs (`culinarydb:<entity_id>`)
+and whose names and synonyms are indexed in `ingredient_names`. Foods from
+FlavorDB, FooDB (name and scientific name) and USDA are linked to it by exact
+cleaned name: one candidate gives a `confirmed` link, several give one
+`needs_review` link each. FlavorDB entities are linked by entity ID as well,
+but only after the entity-ID check reports "consistent". Recipes and their
+ingredients are carried into `recipes` and `recipe_ingredients`.
+
 Additive tags are grouped into six coarse E-number ranges: colorants
 (E100-E199), preservatives (E200-E299), antioxidants/acidity regulators
 (E300-E399), emulsifiers/thickeners (E400-E499), flavor enhancers (E600-E699),

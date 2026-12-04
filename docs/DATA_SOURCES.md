@@ -244,6 +244,17 @@ equivalence as unconfirmed until it is checked against FlavorDB exports. The
 warehouse build runs that check automatically: once FlavorDB entity files are
 staged, it compares the names behind every shared ID and reports whether the
 IDs can be treated as the same.
+
+In the warehouse, CulinaryDB's 930 ingredients and 103 compound ingredients
+form the shared ingredient list that other sources link to by name. In the
+checked release, 49 cleaned names belong to more than one entry, mostly an
+ingredient and a compound ingredient of the same name (Anchovy 720 and the
+compound Anchovy 2073, which groups European anchovy and anchovy; recipes use
+the compound). A food with one of those names is linked to every candidate for
+review rather than confirmed. A few compound rows look wrong in the source,
+such as compound "Cider Vinegar" whose synonym is "soy cream", which is another
+reason those links are held for review.
+
 CulinaryDB is licensed CC BY-NC-SA 3.0: non-commercial use only, with
 attribution, and adaptations shared under the same license.
 

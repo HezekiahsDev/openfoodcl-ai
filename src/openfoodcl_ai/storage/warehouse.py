@@ -9,7 +9,8 @@ Staging tables (``stg_*``) hold the staged records with a few typed key
 columns for joining. Where a source record has more fields than those columns,
 the full record is kept in a ``record`` JSON column. After loading, the build
 links molecules across sources by shared IDs and checks whether CulinaryDB and
-FlavorDB share entity IDs (see ``normalization.matching``).
+FlavorDB share entity IDs, then builds the shared ingredient list, its links
+to other sources by name, and the recipes (see ``normalization.matching``).
 """
 
 import argparse
@@ -26,9 +27,11 @@ import duckdb
 
 from openfoodcl_ai.ingestion._io import sha256_file, write_json_atomically
 from openfoodcl_ai.normalization.matching import (
+    build_ingredient_tables,
     build_molecule_tables,
     check_entity_ids,
     count_rows,
+    register_name_functions,
 )
 
 if sys.version_info >= (3, 11):
@@ -131,8 +134,25 @@ TABLES: dict[str, dict[str, str]] = {
     },
 }
 
-# Tables made by linking staged records across sources (normalization.matching).
-LINK_TABLES = ("molecules", "molecule_links", "entity_id_checks")
+# Tables built from the staged tables by normalization.matching.
+DERIVED_TABLES = (
+    "molecules",
+    "molecule_links",
+    "entity_id_checks",
+    "ingredients",
+    "ingredient_names",
+    "ingredient_link_targets",
+    "ingredient_links",
+    "recipes",
+    "recipe_ingredients",
+)
+
+# Derived tables whose key must be unique for the build to publish.
+DERIVED_UNIQUE_KEYS = {
+    "molecules": "cid",
+    "ingredients": "ingredient_id",
+    "recipes": "recipe_id",
+}
 
 # Tables whose key must be unique for the build to publish.
 UNIQUE_KEYS = {
@@ -188,9 +208,14 @@ def build_warehouse(
             _create_tables(connection, rows)
             _create_source_runs(connection, runs, licenses, built_at)
             table_counts = _check_tables(connection)
+            register_name_functions(connection)
             linking = build_molecule_tables(connection)
             linking["entity_id_check"] = check_entity_ids(connection)
-            for table in LINK_TABLES:
+            linking["ingredients"] = build_ingredient_tables(
+                connection, linking["entity_id_check"]["verdict"]
+            )
+            _check_unique(connection, DERIVED_UNIQUE_KEYS)
+            for table in DERIVED_TABLES:
                 table_counts[table] = count_rows(connection, table)
         finally:
             connection.close()
@@ -543,17 +568,21 @@ def _create_source_runs(
 
 
 def _check_tables(connection: duckdb.DuckDBPyConnection) -> dict[str, int]:
-    for table, key in UNIQUE_KEYS.items():
+    _check_unique(connection, UNIQUE_KEYS)
+    return {
+        table: count_rows(connection, table)
+        for table in [*TABLES, "source_runs"]
+    }
+
+
+def _check_unique(connection: duckdb.DuckDBPyConnection, keys: dict[str, str]) -> None:
+    for table, key in keys.items():
         duplicates = connection.execute(
             f'SELECT "{key}" FROM "{table}" GROUP BY ALL HAVING count(*) > 1 LIMIT 5'
         ).fetchall()
         if duplicates:
             values = ", ".join(str(row[0]) for row in duplicates)
             raise WarehouseError(f"{table} repeats {key}: {values}.")
-    return {
-        table: count_rows(connection, table)
-        for table in [*TABLES, "source_runs"]
-    }
 
 
 def _license(manifest: dict[str, Any], registry: dict[str, dict[str, Any]]) -> str | None:

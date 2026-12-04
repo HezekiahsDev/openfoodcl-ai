@@ -370,6 +370,18 @@ confirmed. The build also checks whether CulinaryDB and FlavorDB use the same
 entity IDs and reports a verdict, which stays "unconfirmed" until real FlavorDB
 files have been imported.
 
+The build also makes one shared ingredient list, `ingredients`, from
+CulinaryDB's ingredients and compound ingredients (such as garam masala), with
+IDs like `culinarydb:362` that stay the same across rebuilds. Every cleaned name
+and synonym goes into `ingredient_names`. FlavorDB entities, FooDB foods and
+USDA foods are linked to it in `ingredient_links` when a cleaned name matches
+exactly: a name that fits one ingredient is `confirmed`, and a name that fits
+several gives one `needs_review` link per candidate. CulinaryDB's recipes are
+in `recipes` and `recipe_ingredients`. The build manifest counts each source's
+records as confirmed, needing review, or unmatched. USDA descriptions such as
+"Peppers, sweet, green, raw" rarely match a name exactly, so most stay
+unmatched until fuzzy suggestions are added.
+
 [ARCHITECTURE.md](ARCHITECTURE.md) describes the components, data flow and
 design decisions.
 
@@ -414,8 +426,9 @@ Commit messages use `feat:`, `fix:` or `chore:` prefixes; see
 1. Review a bounded Open Food Facts sample and its additive-role counts.
 2. Normalize a focused USDA nutrition subset and its units.
 3. Link ingredients across sources, recording how each match was made and
-   keeping uncertain matches reviewable. Molecule links by shared ID are done;
-   ingredient matching by name is next.
+   keeping uncertain matches reviewable. Molecule links by shared ID and
+   ingredient links by exact name are done; fuzzy suggestions with a review
+   queue are next.
 4. Add descriptive analysis by product category and additive role.
 5. Import real FlavorDB downloads, so the warehouse's check can confirm
    whether CulinaryDB and FlavorDB share entity IDs.

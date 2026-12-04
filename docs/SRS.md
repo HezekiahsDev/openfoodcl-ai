@@ -174,6 +174,11 @@ Static scientific/reference data may be refreshed manually or periodically. Dyna
 - **FR-067:** Each warehouse build shall link FlavorDB molecules to PubChem compounds and FooDB compounds by shared identifier, recording for each link its method, evidence, both source names and a status: `confirmed`, `needs_review` (identifiers match but names disagree), `not_looked_up`, `not_found_in_target` or `not_staged`.
 - **FR-068:** A link whose identifiers match but whose names disagree shall not be treated as confirmed.
 - **FR-069:** Each build shall compare names wherever CulinaryDB and FlavorDB use the same entity ID and report a verdict; the IDs shall be treated as the same only when at least 20 shared IDs exist and at least 95% of them name the same ingredient by name or synonym.
+- **FR-070:** Each build shall create one shared ingredient list from CulinaryDB's ingredients and compound ingredients, with identifiers derived from CulinaryDB's entity IDs so they stay the same across rebuilds of the same release, and shall index every cleaned name and synonym.
+- **FR-071:** Each build shall link FlavorDB entities, FooDB foods (name and scientific name) and USDA foods to the ingredient list when a cleaned name matches exactly, recording the method and the names that matched. A name that matches one ingredient shall be `confirmed`; a name that matches several shall produce one `needs_review` link per candidate.
+- **FR-072:** FlavorDB entities shall be linked by entity ID only when the entity-ID verdict is "consistent", and a shared-ID pair whose names disagree shall stay `needs_review`.
+- **FR-073:** Each build shall load CulinaryDB recipes and their ingredients, keeping one row per recipe and ingredient with the original names used, and shall report recipe ingredients that are missing from the ingredient list.
+- **FR-074:** The build manifest shall count, for each source, the records with a confirmed link, the records needing review and the unmatched records.
 
 ## 5. External interface requirements
 
@@ -297,7 +302,7 @@ The MVP is acceptable when:
 
 | Product goal | Requirements |
 |---|---|
-| Trustworthy, traceable data | FR-001–FR-013, FR-028–FR-029, NFR-001–NFR-004 |
+| Trustworthy, traceable data | FR-001–FR-013, FR-028–FR-029, FR-064–FR-074, NFR-001–NFR-004 |
 | Useful constrained suggestions | FR-014–FR-025 |
 | Understandable and responsible UX | FR-026–FR-036, NFR-007–NFR-009 |
 | Reproducible, refreshable data flow | FR-002–FR-007, NFR-010–NFR-013 |
