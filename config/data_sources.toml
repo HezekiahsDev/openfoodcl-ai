@@ -1,8 +1,9 @@
 [[sources]]
 id = "openfoodfacts"
 name = "Open Food Facts"
-search_api_url = "https://world.openfoodfacts.org/api/v2/search"
-api_status = "v2 search is deprecated; use only as a documented migration point"
+search_api_url = "https://search.openfoodfacts.org/search"
+api_status = "Search-a-licious; the v2 search API refuses anonymous clients since 2026-12"
+search_api_documentation_url = "https://openfoodfacts.github.io/search-a-licious/"
 api_documentation_url = "https://openfoodfacts.github.io/openfoodfacts-server/api/"
 terms_url = "https://world.openfoodfacts.org/terms-of-use"
 api_usage_form_url = "https://docs.google.com/forms/d/e/1FAIpQLSdIE3D8qvjC_zRJw1W8OmuHhsWJ_NSckiiniAHlfaVwUZCziQ/viewform"

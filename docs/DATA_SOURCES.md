@@ -35,14 +35,25 @@ census of global products.
 Before making a live API request, read the
 [Open Food Facts API documentation](https://openfoodfacts.github.io/openfoodfacts-server/api/)
 and [terms of use](https://world.openfoodfacts.org/terms-of-use), and complete
-the API usage form requested by Open Food Facts. The importer uses the
-backward-compatible **v2 category-search endpoint**: the documented v2 route
-supports category filtering but not full-text search, and v2 is deprecated.
-The adapter must be migrated when a supported v3 search route is available.
+the API usage form requested by Open Food Facts. The importer uses
+[Search-a-licious](https://openfoodfacts.github.io/search-a-licious/), Open
+Food Facts' search service, at `https://search.openfoodfacts.org/search`. The
+older v2 search API now answers anonymous clients with HTTP 503 and a sign-in
+page, citing abuse by scrapers; single-product lookups still work there.
+
+Each category request asks for NOVA group 4 products in that category, sorted
+by how often they have been scanned, with only the fields the app uses:
+`categories:"en:<category>" AND nova_group:4`. The index has no
+`en:seasonings` tag, so seasonings are condiments that aren't sauces
+(`categories:"en:condiments" AND NOT categories:"en:sauces"`): bouillon cubes,
+spices, salts, vinegars and flavourings. The run manifest records each query.
+Search-a-licious calls two fields `additives` and `categories`; they are
+renamed to `additives_tags` and `categories_tags` when normalized, and raw
+responses are kept as received.
 
 The default run makes one request for each of six categories, at up to 20
-products per category. Results are filtered locally to known NOVA group 4
-products and deduplicated by product code. The importer persists a local
+products per category. Results are checked again for NOVA group 4 and
+deduplicated by product code. The importer persists a local
 sliding-window request history, spaces its requests by at least 6.1 seconds,
 and limits its own calls to nine per minute. Requests from other clients on the
 same IP also count toward Open Food Facts' rate limit.

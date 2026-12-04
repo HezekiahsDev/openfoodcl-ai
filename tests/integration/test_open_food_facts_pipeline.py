@@ -8,6 +8,18 @@ from openfoodcl_ai.ingestion.open_food_facts import OpenFoodFactsError, run_inge
 from openfoodcl_ai.storage.products import load_latest_products
 
 FIXTURE_PATH = Path(__file__).parents[1] / "fixtures" / "openfoodfacts_search.json"
+# Search-a-licious names these fields differently from the product API.
+SEARCH_NAMES = {"additives_tags": "additives", "categories_tags": "categories"}
+
+
+def as_search_response(payload: dict) -> dict:
+    """Turn a product-API-shaped fixture into a Search-a-licious response."""
+    return {
+        "hits": [
+            {SEARCH_NAMES.get(key, key): value for key, value in product.items()}
+            for product in payload["products"]
+        ]
+    }
 
 
 class OpenFoodFactsPipelineTests(unittest.TestCase):
@@ -21,7 +33,7 @@ class OpenFoodFactsPipelineTests(unittest.TestCase):
             root = Path(temporary_directory)
             with patch(
                 "openfoodcl_ai.ingestion.open_food_facts.fetch_category_results",
-                return_value=payload,
+                return_value=as_search_response(payload),
             ):
                 manifest = run_ingestion(
                     categories=("seasonings",),
@@ -51,7 +63,7 @@ class OpenFoodFactsPipelineTests(unittest.TestCase):
             curated_root = root / "curated"
             with patch(
                 "openfoodcl_ai.ingestion.open_food_facts.fetch_category_results",
-                return_value=payload,
+                return_value=as_search_response(payload),
             ):
                 first_manifest = run_ingestion(
                     categories=("seasonings",),
@@ -62,7 +74,7 @@ class OpenFoodFactsPipelineTests(unittest.TestCase):
             empty_payload = {"products": []}
             with patch(
                 "openfoodcl_ai.ingestion.open_food_facts.fetch_category_results",
-                return_value=empty_payload,
+                return_value=as_search_response(empty_payload),
             ), self.assertRaisesRegex(OpenFoodFactsError, "active dataset"):
                 run_ingestion(
                     categories=("seasonings",),
@@ -81,7 +93,7 @@ class OpenFoodFactsPipelineTests(unittest.TestCase):
             with (
                 patch(
                     "openfoodcl_ai.ingestion.open_food_facts.fetch_category_results",
-                    side_effect=[payload, payload],
+                    side_effect=[as_search_response(payload), as_search_response(payload)],
                 ),
                 patch("openfoodcl_ai.ingestion.open_food_facts._reserve_search_slot"),
             ):

@@ -1,4 +1,12 @@
-"""Fetch, classify, and curate bounded Open Food Facts product samples."""
+"""Fetch, classify, and curate bounded Open Food Facts product samples.
+
+Products come from Search-a-licious, Open Food Facts' search service. Its older
+v2 search API now refuses anonymous clients. Each category query asks only for
+NOVA group 4 products, most-scanned first, and only the fields the app uses.
+Search-a-licious names some fields differently from the product API
+(``additives`` for ``additives_tags``, ``categories`` for ``categories_tags``);
+raw responses are kept as received and renamed only when normalized.
+"""
 
 import argparse
 import hashlib
@@ -18,7 +26,7 @@ from openfoodcl_ai.models import FoodProduct
 from openfoodcl_ai.normalization.additives import FUNCTIONAL_ROLE_LABELS
 from openfoodcl_ai.normalization.products import normalize_openfoodfacts_products
 
-API_URL = "https://world.openfoodfacts.org/api/v2/search"
+API_URL = "https://search.openfoodfacts.org/search"
 DEFAULT_CATEGORIES = (
     "seasonings",
     "sauces",
@@ -28,9 +36,19 @@ DEFAULT_CATEGORIES = (
     "plant-based-foods-and-beverages",
 )
 REQUESTED_FIELDS = (
-    "code,product_name,brands,categories_tags,ingredients_text,nutriments,"
-    "additives_tags,nova_group,quantity"
+    "code,product_name,brands,categories,ingredients_text,nutriments,"
+    "additives,nova_group,quantity"
 )
+SORT_BY = "-unique_scans_n"
+# Category filters that differ from 'categories:"en:<category>"'. The search
+# index has no en:seasonings tag; its seasonings (bouillon cubes, spices,
+# salts, vinegars, flavourings) are condiments, which also include sauces, so
+# sauces are left out to keep the two categories apart.
+CATEGORY_FILTERS = {
+    "seasonings": 'categories:"en:condiments" AND NOT categories:"en:sauces"',
+}
+# Search-a-licious field name -> product API field name used by normalization.
+RENAMED_FIELDS = {"additives": "additives_tags", "categories": "categories_tags"}
 USER_AGENT = "OpenFoodCL-AI/0.1.0"
 MIN_SEARCH_INTERVAL_SECONDS = 6.1
 
@@ -45,7 +63,7 @@ def fetch_category_results(
     page: int = 1,
     timeout_seconds: float = 20,
 ) -> dict[str, Any]:
-    """Fetch one bounded category query from the documented v2 search endpoint."""
+    """Fetch one bounded page of NOVA group 4 products in a category."""
     if category not in DEFAULT_CATEGORIES:
         raise ValueError(f"Unsupported Open Food Facts category: {category!r}")
     if not 1 <= limit <= 100:
@@ -55,9 +73,10 @@ def fetch_category_results(
 
     parameters = urlencode(
         {
-            "categories_tags_en": category,
+            "q": category_query(category),
             "page": page,
             "page_size": limit,
+            "sort_by": SORT_BY,
             "fields": REQUESTED_FIELDS,
         }
     )
@@ -82,12 +101,44 @@ def fetch_category_results(
             f"Open Food Facts returned invalid JSON for category {category!r}."
         ) from error
 
-    if not isinstance(payload, dict) or not isinstance(payload.get("products"), list):
+    if not isinstance(payload, dict) or not isinstance(payload.get("hits"), list):
         raise OpenFoodFactsError(
             f"Open Food Facts response for category {category!r} "
-            "did not contain a products list."
+            "did not contain a hits list."
         )
     return payload
+
+
+def category_query(category: str) -> str:
+    """Return the Search-a-licious query for NOVA group 4 products in a category."""
+    category_filter = CATEGORY_FILTERS.get(category, f'categories:"en:{category}"')
+    return f"{category_filter} AND nova_group:4"
+
+
+def search_hits_to_products(payload: dict[str, Any]) -> dict[str, Any]:
+    """Rename Search-a-licious hits to the product API's field names."""
+    products = []
+    for hit in payload["hits"]:
+        if not isinstance(hit, dict):
+            products.append(hit)
+            continue
+        product = {RENAMED_FIELDS.get(key, key): value for key, value in hit.items()}
+        product.pop("_score", None)
+        product["brands"] = _brand_text(hit.get("brands"))
+        products.append(product)
+    return {"products": products}
+
+
+def _brand_text(brands: Any) -> Any:
+    # Search-a-licious lists brands as tags such as "xx:Salseo".
+    if not isinstance(brands, list):
+        return brands
+    names = [
+        brand.split(":", 1)[1] if brand[2:3] == ":" else brand
+        for brand in brands
+        if isinstance(brand, str) and brand.strip()
+    ]
+    return ", ".join(names) or None
 
 
 def run_ingestion(
@@ -107,8 +158,10 @@ def run_ingestion(
     manifest: dict[str, Any] = {
         "source": "Open Food Facts",
         "source_registry_id": "openfoodfacts",
-        "schema_version": 1,
+        "schema_version": 2,
         "api_url": API_URL,
+        "queries": {category: category_query(category) for category in selected_categories},
+        "sort_by": SORT_BY,
         "categories": list(selected_categories),
         "requested_limit_per_category": limit_per_category,
         "fetched_at": fetched_at.isoformat(),
@@ -140,8 +193,8 @@ def run_ingestion(
 
         raw_path = raw_root / f"openfoodfacts_{run_id}_{category}.json"
         _write_json_atomically(raw_path, payload)
-        fetched.append((category, payload))
-        manifest["category_product_counts"][category] = len(payload["products"])
+        fetched.append((category, search_hits_to_products(payload)))
+        manifest["category_product_counts"][category] = len(payload["hits"])
         manifest["completed_categories"].append(category)
         manifest["raw_files"].append(
             {"path": raw_path.name, "sha256": _sha256_file(raw_path)}

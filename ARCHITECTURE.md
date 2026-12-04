@@ -70,11 +70,15 @@ One adapter per source is responsible for:
   checksum in a manifest.
 - Reporting network, authentication, rate-limit, and schema errors explicitly.
 
-The Open Food Facts adapter queries six configured product categories using
-`categories_tags_en`, one bounded page per category. The documented v2 search
-endpoint does not support full-text search; v2 is deprecated, and its use is a
-migration point until a supported v3 search route is available. The importer
-filters NOVA group 4 locally and spaces requests to respect search rate limits.
+The Open Food Facts adapter queries six configured product categories through
+Search-a-licious, Open Food Facts' search service, one bounded page per
+category: NOVA group 4 products in the category, most-scanned first. The older
+v2 search API now refuses anonymous clients. The index has no `en:seasonings`
+tag, so "seasonings" means condiments that aren't sauces. Raw responses are
+kept as received; Search-a-licious field names (`additives`, `categories`) are
+renamed to the product API's (`additives_tags`, `categories_tags`) only when
+normalized. The importer still checks NOVA group 4 locally and spaces requests
+to respect search rate limits.
 The USDA FoodData Central adapter requires `FDC_API_KEY`, searches Foundation
 and SR Legacy records in bounded queries, and writes raw responses plus
 validated source-shaped records to staging. It does not yet match records to
@@ -287,7 +291,7 @@ they are not MVP requirements.
 | ---------------------- | ----------------------------------------- | -------------------------------------------------------------------------------- |
 | Application UI         | Streamlit                                 | Reassess only if measured UX or traffic needs demand it                          |
 | Local analytics        | Versioned JSON for products; DuckDB warehouse for cross-source data | Move the app to the warehouse when category and role analysis needs it |
-| Initial dynamic source | Open Food Facts category search           | Verify category coverage and migrate from deprecated v2 search when supported    |
+| Initial dynamic source | Open Food Facts category search (Search-a-licious) | Verify category coverage; revisit if Search-a-licious changes its query fields |
 | Nutrition reference    | USDA FoodData Central                     | Add FDC ID matching and curated nutrient normalization after review              |
 | Flavor/pairing data    | Optional                                  | Verify source coverage, license, attribution, and reuse rights                   |
 | Recommendation method  | Transparent ranking plus hard constraints | Establish test fixtures and minimum evidence thresholds                          |

@@ -6,7 +6,9 @@ from urllib.parse import parse_qs, urlparse
 
 from openfoodcl_ai.ingestion.open_food_facts import (
     OpenFoodFactsError,
+    category_query,
     fetch_category_results,
+    search_hits_to_products,
 )
 from openfoodcl_ai.normalization.products import normalize_openfoodfacts_products
 
@@ -79,25 +81,71 @@ class FetchSearchResultsTests(unittest.TestCase):
         ), self.assertRaisesRegex(OpenFoodFactsError, "invalid JSON"):
             fetch_category_results("seasonings")
 
-    def test_requests_only_selected_fields_with_bounded_page_size(self) -> None:
+    def test_requests_nova_4_products_in_a_category_with_selected_fields(self) -> None:
         response = MagicMock()
-        response.__enter__.return_value.read.return_value = b'{"products": []}'
+        response.__enter__.return_value.read.return_value = b'{"hits": []}'
         with patch(
             "openfoodcl_ai.ingestion.open_food_facts.urlopen",
             return_value=response,
         ) as urlopen_mock:
             result = fetch_category_results("seasonings", limit=7)
 
-        self.assertEqual(result["products"], [])
+        self.assertEqual(result["hits"], [])
         request = urlopen_mock.call_args.args[0]
-        query = parse_qs(urlparse(request.full_url).query)
+        url = urlparse(request.full_url)
+        query = parse_qs(url.query)
+        self.assertEqual((url.netloc, url.path), ("search.openfoodfacts.org", "/search"))
+        self.assertEqual(query["page_size"], ["7"])
         self.assertEqual(
-            query["page_size"],
-            ["7"],
+            query["q"],
+            ['categories:"en:condiments" AND NOT categories:"en:sauces" AND nova_group:4'],
         )
-        self.assertEqual(query["categories_tags_en"], ["seasonings"])
-        self.assertNotIn("search_terms", query)
+        self.assertEqual(query["sort_by"], ["-unique_scans_n"])
+        self.assertIn("additives", query["fields"][0].split(","))
         self.assertEqual(request.get_header("User-agent"), "OpenFoodCL-AI/0.1.0")
+
+    def test_other_categories_use_their_own_tag(self) -> None:
+        self.assertEqual(
+            category_query("snacks"), 'categories:"en:snacks" AND nova_group:4'
+        )
+
+    def test_rejects_a_response_without_hits(self) -> None:
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = b'{"products": []}'
+        with patch(
+            "openfoodcl_ai.ingestion.open_food_facts.urlopen",
+            return_value=response,
+        ), self.assertRaisesRegex(OpenFoodFactsError, "hits list"):
+            fetch_category_results("seasonings")
+
+
+class SearchHitsTests(unittest.TestCase):
+    def test_renames_fields_and_brand_tags(self) -> None:
+        payload = {
+            "hits": [
+                {
+                    "code": "0000000000001",
+                    "product_name": "Synthetic ketchup",
+                    "brands": ["xx:Synthetic Brand", "en:Other"],
+                    "additives": ["en:e955"],
+                    "categories": ["en:sauces"],
+                    "nova_group": 4,
+                    "_score": 1.5,
+                },
+                {"code": "2", "product_name": "No brand", "brands": []},
+            ]
+        }
+
+        converted = search_hits_to_products(payload)["products"]
+        products, issues = normalize_openfoodfacts_products({"products": converted})
+
+        self.assertEqual(issues, [])
+        self.assertNotIn("_score", converted[0])
+        self.assertEqual(products[0].brands, "Synthetic Brand, Other")
+        self.assertEqual(products[0].additives_tags, ("en:e955",))
+        self.assertEqual(products[0].categories_tags, ("en:sauces",))
+        self.assertEqual(products[0].functional_role_counts["intense_sweeteners"], 1)
+        self.assertIsNone(products[1].brands)
 
 
 if __name__ == "__main__":
